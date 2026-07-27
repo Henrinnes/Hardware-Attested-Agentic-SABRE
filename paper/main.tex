@@ -35,7 +35,7 @@
 \maketitle
 
 \begin{abstract}
-Ransomware detection in virtualised environments requires more than a binary malicious/benign verdict, because protected workloads face both behavioural uncertainty and platform-trust uncertainty. We propose Hardware-Attested Agentic SABRE, a Zero Trust extension of an uncertainty-aware multi-agent ransomware detection framework for Protected Virtual Machines. The framework combines runtime ransomware risk estimation and epistemic uncertainty from a multi-agent behavioural detector with a TPM/vTPM-style hardware attestation layer and a policy-enforcement layer, formalised as a threshold-parameterised policy function over an explicit state, uncertainty, and trust representation. We implement and unit-test the attestation simulator and policy engine end to end, and, under simulated benign and ransomware-like score populations calibrated to a published base framework's reported distributions, show quantitatively that neither signal alone suffices: an attestation-only policy misses $100\%$ of trusted-platform ransomware-like sessions, while risk-based policies without attestation incorrectly allow access on a compromised-but-behaviourally-quiet platform in $99.4$--$100\%$ of cases, whereas the fused policy achieves $0\%$ on both failure modes. On a trusted platform, benign sessions are allowed in $99.4\pm0.1\%$ of runs across ten simulation seeds, and $32.5\pm0.7\%$ of high-confidence ransomware sessions are auto-quarantined, while high-uncertainty cases are escalated rather than auto-contained; on an untrusted platform, key release is denied in $100\%$ of sessions regardless of risk. Replay attacks and single-register platform tampering are detected in $100\%$ of trials. End-to-end policy latency has a median of $19.7\,\mu$s (pure-software timing, excluding real TPM hardware round-trip). We argue that fusing platform trust with behavioural risk and uncertainty closes a deployment-security gap left open by purely behavioural ransomware detectors, and that this gap is measurable, not merely conceptual.
+Ransomware detection in virtualised environments requires more than a binary malicious/benign verdict, because protected workloads face both behavioural uncertainty and platform-trust uncertainty. We propose Hardware-Attested Agentic SABRE, a Zero Trust extension of an uncertainty-aware multi-agent ransomware detection framework for Protected Virtual Machines, formalised as a threshold-parameterised policy function over an explicit state, uncertainty, and trust representation. We implement and unit-test the attestation simulator and policy engine end to end, and, under simulated score populations calibrated to a published base framework's reported distributions, show quantitatively that neither signal alone suffices: an attestation-only policy misses $100\%$ of trusted-platform ransomware-like sessions, risk-based policies without attestation incorrectly allow access on a compromised-but-quiet platform in $99.4$--$100\%$ of cases, whereas the fused policy achieves $0\%$ on both failure modes. On a trusted platform, $99.4\pm0.1\%$ of benign sessions are allowed and $32.5\pm0.7\%$ of high-confidence ransomware sessions are auto-quarantined, with high-uncertainty cases escalated rather than auto-contained; on an untrusted platform, key release is denied in $100\%$ of sessions regardless of risk. Replay attacks and platform tampering are detected in $100\%$ of trials, and Bayesian TPE threshold tuning cuts a formalised cost objective by $98\%$ on our simulated populations, with an honest caveat about what that result does and does not show. End-to-end policy latency has a median of $19.7\,\mu$s (pure-software timing, excluding TPM hardware round-trip). Fusing platform trust with behavioural risk and uncertainty closes a deployment-security gap left open by purely behavioural ransomware detectors, and that gap is measurable, not merely conceptual.
 \end{abstract}
 
 \section{Introduction}
@@ -111,17 +111,18 @@ We formalise the framework to make explicit what is currently threshold-heuristi
 
 \textbf{Uncertainty formulation.} Following \citet{kabuye2026sabre,gal2016dropout}, each expert agent $i$ produces $T$ MC-Dropout forward passes $\{p_i^{(t)}\}_{t=1}^T$; agent uncertainty is the predictive standard deviation $\sigma_i=\mathrm{std}(\{p_i^{(t)}\})$, and the fused uncertainty is $u=\max_i \sigma_i$ -- the max, not the mean, so one unreliable agent cannot be masked by confident peers.
 
-\textbf{Trust formulation.} The attestation predicate is
-\begin{center}
-\resizebox{\linewidth}{!}{$\displaystyle
+\textbf{Trust formulation.} The attestation predicate is Equation~\eqref{eq:trust}, a conjunction of quote freshness and exact measured-state match; $a$ is independent of $(r,u,c)$ by construction, since attestation touches no behavioural state.
+\begin{equation}
+\label{eq:trust}
+\resizebox{0.9\linewidth}{!}{$\displaystyle
 a = \mathbb{1}\big[\,\mathrm{quote.is\_valid\_for}(\mathrm{pcr},\mathrm{nonce}) \,\wedge\, \mathrm{pcr}=\mathrm{baseline}\,\big]
 $}
-\end{center}
-a conjunction of quote freshness and exact measured-state match; $a$ is independent of $(r,u,c)$ by construction, since attestation touches no behavioural state.
+\end{equation}
 
-\textbf{Policy function.} The policy is $\pi_\Theta: [0,1]\times[0,1]\times\{0,1\}\times\mathcal{C} \to 2^{\mathcal{A}}$, $\mathcal{A}=\{\textsc{Allow}, \textsc{Monitor}, \textsc{Quarantine}, \textsc{DenyKey}, \textsc{Escalate}, \textsc{Isolate}\}$, parameterised by thresholds $\Theta=(\tau_{\text{med}},\tau_{\text{high}},\kappa)$. Writing $\rho(r)=\textsc{High}$ if $r\ge\tau_{\text{high}}$, $\textsc{Med}$ if $\tau_{\text{med}}\le r<\tau_{\text{high}}$, else $\textsc{Low}$; and $\upsilon(u)=\textsc{High}$ if $u\ge\kappa$ else $\textsc{Low}$, the policy is exactly
-\begin{center}
-\resizebox{\linewidth}{!}{$\displaystyle
+\textbf{Policy function.} The policy is $\pi_\Theta: [0,1]\times[0,1]\times\{0,1\}\times\mathcal{C} \to 2^{\mathcal{A}}$, $\mathcal{A}=\{\textsc{Allow}, \textsc{Monitor}, \textsc{Quarantine}, \textsc{DenyKey}, \textsc{Escalate}, \textsc{Isolate}\}$, parameterised by thresholds $\Theta=(\tau_{\text{med}},\tau_{\text{high}},\kappa)$. Writing $\rho(r)=\textsc{High}$ if $r\ge\tau_{\text{high}}$, $\textsc{Med}$ if $\tau_{\text{med}}\le r<\tau_{\text{high}}$, else $\textsc{Low}$; and $\upsilon(u)=\textsc{High}$ if $u\ge\kappa$ else $\textsc{Low}$, the policy is exactly Equation~\eqref{eq:policy}:
+\begin{equation}
+\label{eq:policy}
+\resizebox{0.9\linewidth}{!}{$\displaystyle
 \pi_\Theta(r,u,a,c) =
 \begin{cases}
 \{\textsc{Allow}\} & a{=}1,\rho{=}\textsc{Low},\upsilon{=}\textsc{Low} \\
@@ -133,14 +134,15 @@ a conjunction of quote freshness and exact measured-state match; $a$ is independ
 \{\textsc{DenyKey}\} & a{=}0, \text{otherwise}
 \end{cases}
 $}
-\end{center}
+\end{equation}
 
-\textbf{Deferred optimisation objective.} $\Theta$ is fixed by default, not learned; stating the objective precisely is a prerequisite for optimising it later:
-\begin{center}
-\resizebox{\linewidth}{!}{$\displaystyle
+\textbf{Deferred optimisation objective.} $\Theta$ is fixed by default, not learned; stating the objective precisely (Equation~\eqref{eq:objective}) is a prerequisite for optimising it later:
+\begin{equation}
+\label{eq:objective}
+\resizebox{0.9\linewidth}{!}{$\displaystyle
 \Theta^\star = \arg\min_{\Theta} \; \mathbb{E}\big[\,c_{\text{FN}}\,\mathbb{1}[\text{miss}] + c_{\text{FP}}\,\mathbb{1}[\text{over-contain}] + c_{\text{esc}}\,\mathbb{1}[\text{escalate}]\,\big]
 $}
-\end{center}
+\end{equation}
 over a labelled validation distribution, with $c_{\text{FN}} \gg c_{\text{FP}} > c_{\text{esc}}$: a missed ransomware session costs more than unnecessary containment, which costs more than routine monitoring. This is the same threshold-optimisation problem already solved for the base framework's own $\tau,\kappa$ (escalation cut $58.3\%\to30.6\%$, \citet{anontifs2026}); we defer solving it for $\Theta$ only pending the labelled validation split not yet integrated into this pipeline (Background above).
 
 \textbf{Computational complexity.} Attestation and $\pi_\Theta$ are both $O(1)$ (fixed-size hashing; a bounded threshold sequence over the seven cases above), independent of window length or agent count, and no session reads another's state -- the property the scalability argument below relies on.
