@@ -1,0 +1,9 @@
+condition,component,mean,std
+untuned_default,miss_rate,5e-05,0.00015000000000000001
+untuned_default,over_contain_rate,0.0,0.0
+untuned_default,escalate_rate,0.287975,0.004753222591042827
+untuned_default,monitor_rate,0.05585,0.0037586566749305537
+tpe_tuned,miss_rate,0.0,0.0
+tpe_tuned,over_contain_rate,0.0,0.0
+tpe_tuned,escalate_rate,0.0063,0.0011056672193747992
+tpe_tuned,monitor_rate,0.0004,0.00042130748865881794

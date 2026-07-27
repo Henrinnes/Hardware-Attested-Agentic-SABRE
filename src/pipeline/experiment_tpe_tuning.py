@@ -27,15 +27,17 @@ that was really just gaming an underspecified objective. We report this
 as a cautionary, not hidden, finding: it is the same kind of honest
 self-check this paper has applied throughout.
 
-The same fixed (risk, uncertainty) samples are reused across all trials
-(only the thresholds vary), so the optimisation landscape is noise-free
-and trials are directly comparable.
+Repeated over ten independent (population, Optuna sampler) seeds --
+matching the multi-seed treatment already applied elsewhere -- to report
+mean +/- std for both the found thresholds and the resulting cost,
+rather than a single optimisation run.
 """
 
 from __future__ import annotations
 
 import csv
 import random
+import statistics
 from pathlib import Path
 
 import optuna
@@ -46,7 +48,7 @@ from policy.zero_trust import PolicyAction, PolicyThresholds, ZeroTrustPolicyEng
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results"
 N = 2000
-SEED = 42
+SEEDS = list(range(10))
 N_TRIALS = 200
 
 C_FN = 10.0   # missed ransomware
@@ -57,8 +59,8 @@ C_MON = 0.3   # automated monitoring (either population) -- not free
 DEFAULT_THRESHOLDS = PolicyThresholds()  # risk_medium=0.4, risk_high=0.7, uncertainty_high=0.15
 
 
-def _sample_populations():
-    rng = random.Random(SEED)
+def _sample_populations(seed: int):
+    rng = random.Random(seed)
     benign = []
     for _ in range(N):
         r = max(0.0, min(1.0, rng.gauss(0.10, 0.08)))
@@ -72,16 +74,13 @@ def _sample_populations():
     return benign, ransomware
 
 
-BENIGN, RANSOMWARE = _sample_populations()
-
-
-def evaluate(thresholds: PolicyThresholds) -> dict:
+def evaluate(thresholds: PolicyThresholds, benign, ransomware) -> dict:
     engine = ZeroTrustPolicyEngine(thresholds)
 
     miss = 0
     escalate_ransom = 0
     monitor_ransom = 0
-    for r, u in RANSOMWARE:
+    for r, u in ransomware:
         conformal = ConformalResult.from_risk_score(
             r, tau_low=thresholds.risk_medium, tau_high=thresholds.risk_high
         )
@@ -96,7 +95,7 @@ def evaluate(thresholds: PolicyThresholds) -> dict:
     over_contain = 0
     escalate_benign = 0
     monitor_benign = 0
-    for r, u in BENIGN:
+    for r, u in benign:
         conformal = ConformalResult.from_risk_score(
             r, tau_low=thresholds.risk_medium, tau_high=thresholds.risk_high
         )
@@ -124,50 +123,88 @@ def evaluate(thresholds: PolicyThresholds) -> dict:
     }
 
 
-def objective(trial: optuna.Trial) -> float:
-    risk_medium = trial.suggest_float("risk_medium", 0.05, 0.6)
-    risk_high = trial.suggest_float("risk_high", risk_medium + 0.05, 0.95)
-    uncertainty_high = trial.suggest_float("uncertainty_high", 0.02, 0.6)
-    thresholds = PolicyThresholds(
-        risk_medium=risk_medium, risk_high=risk_high, uncertainty_high=uncertainty_high
-    )
-    return evaluate(thresholds)["cost"]
+def _run_once(seed: int):
+    benign, ransomware = _sample_populations(seed)
+    baseline_metrics = evaluate(DEFAULT_THRESHOLDS, benign, ransomware)
 
+    def objective(trial: optuna.Trial) -> float:
+        risk_medium = trial.suggest_float("risk_medium", 0.05, 0.6)
+        risk_high = trial.suggest_float("risk_high", risk_medium + 0.05, 0.95)
+        uncertainty_high = trial.suggest_float("uncertainty_high", 0.02, 0.6)
+        thresholds = PolicyThresholds(
+            risk_medium=risk_medium, risk_high=risk_high, uncertainty_high=uncertainty_high
+        )
+        return evaluate(thresholds, benign, ransomware)["cost"]
 
-def run():
-    baseline_metrics = evaluate(DEFAULT_THRESHOLDS)
-
-    sampler = TPESampler(seed=SEED)
+    sampler = TPESampler(seed=seed)
     study = optuna.create_study(direction="minimize", sampler=sampler)
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     study.optimize(objective, n_trials=N_TRIALS)
 
     best_thresholds = PolicyThresholds(**study.best_params)
-    best_metrics = evaluate(best_thresholds)
+    best_metrics = evaluate(best_thresholds, benign, ransomware)
+    return baseline_metrics, best_thresholds, best_metrics
 
+
+def run():
     RESULTS_DIR.mkdir(exist_ok=True)
-    out_path = RESULTS_DIR / "tpe_tuning.csv"
-    with open(out_path, "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(["condition", "risk_medium", "risk_high", "uncertainty_high",
-                          "cost", "miss_rate", "over_contain_rate", "escalate_rate", "monitor_rate"])
-        writer.writerow(["untuned_default", DEFAULT_THRESHOLDS.risk_medium,
-                          DEFAULT_THRESHOLDS.risk_high, DEFAULT_THRESHOLDS.uncertainty_high,
-                          baseline_metrics["cost"], baseline_metrics["miss_rate"],
-                          baseline_metrics["over_contain_rate"], baseline_metrics["escalate_rate"],
-                          baseline_metrics["monitor_rate"]])
-        writer.writerow(["tpe_tuned", best_thresholds.risk_medium, best_thresholds.risk_high,
-                          best_thresholds.uncertainty_high, best_metrics["cost"],
-                          best_metrics["miss_rate"], best_metrics["over_contain_rate"],
-                          best_metrics["escalate_rate"], best_metrics["monitor_rate"]])
+    baseline_costs, tuned_costs = [], []
+    tuned_risk_medium, tuned_risk_high, tuned_kappa = [], [], []
+    baseline_component_runs, tuned_component_runs = [], []
 
-    return out_path, baseline_metrics, best_thresholds, best_metrics
+    for seed in SEEDS:
+        baseline_metrics, best_thresholds, best_metrics = _run_once(seed)
+        baseline_costs.append(baseline_metrics["cost"])
+        tuned_costs.append(best_metrics["cost"])
+        tuned_risk_medium.append(best_thresholds.risk_medium)
+        tuned_risk_high.append(best_thresholds.risk_high)
+        tuned_kappa.append(best_thresholds.uncertainty_high)
+        baseline_component_runs.append(baseline_metrics)
+        tuned_component_runs.append(best_metrics)
+
+    component_rows = []
+    for label, runs in [("untuned_default", baseline_component_runs), ("tpe_tuned", tuned_component_runs)]:
+        for component in ["miss_rate", "over_contain_rate", "escalate_rate", "monitor_rate"]:
+            values = [r[component] for r in runs]
+            component_rows.append({
+                "condition": label, "component": component,
+                "mean": statistics.fmean(values), "std": statistics.pstdev(values),
+            })
+    with open(RESULTS_DIR / "tpe_tuning_components.csv", "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["condition", "component", "mean", "std"])
+        writer.writeheader()
+        writer.writerows(component_rows)
+
+    rows = [
+        {"condition": "untuned_default",
+         "risk_medium_mean": DEFAULT_THRESHOLDS.risk_medium, "risk_medium_std": 0.0,
+         "risk_high_mean": DEFAULT_THRESHOLDS.risk_high, "risk_high_std": 0.0,
+         "uncertainty_high_mean": DEFAULT_THRESHOLDS.uncertainty_high, "uncertainty_high_std": 0.0,
+         "cost_mean": statistics.fmean(baseline_costs), "cost_std": statistics.pstdev(baseline_costs),
+         "n_seeds": len(SEEDS)},
+        {"condition": "tpe_tuned",
+         "risk_medium_mean": statistics.fmean(tuned_risk_medium), "risk_medium_std": statistics.pstdev(tuned_risk_medium),
+         "risk_high_mean": statistics.fmean(tuned_risk_high), "risk_high_std": statistics.pstdev(tuned_risk_high),
+         "uncertainty_high_mean": statistics.fmean(tuned_kappa), "uncertainty_high_std": statistics.pstdev(tuned_kappa),
+         "cost_mean": statistics.fmean(tuned_costs), "cost_std": statistics.pstdev(tuned_costs),
+         "n_seeds": len(SEEDS)},
+    ]
+
+    out_path = RESULTS_DIR / "tpe_tuning.csv"
+    fieldnames = ["condition", "risk_medium_mean", "risk_medium_std", "risk_high_mean", "risk_high_std",
+                  "uncertainty_high_mean", "uncertainty_high_std", "cost_mean", "cost_std", "n_seeds"]
+    with open(out_path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    return out_path, rows, baseline_costs, tuned_costs
 
 
 if __name__ == "__main__":
-    path, baseline_metrics, best_thresholds, best_metrics = run()
+    path, rows, baseline_costs, tuned_costs = run()
     print(f"Wrote {path}")
-    print("untuned default:", DEFAULT_THRESHOLDS, baseline_metrics)
-    print("TPE tuned:", best_thresholds, best_metrics)
-    improvement = (1 - best_metrics["cost"] / baseline_metrics["cost"]) * 100
-    print(f"cost reduction: {improvement:.1f}%")
+    for row in rows:
+        print(row)
+    mean_reduction = (1 - statistics.fmean(tuned_costs) / statistics.fmean(baseline_costs)) * 100
+    print(f"mean cost reduction across {len(baseline_costs)} seeds: {mean_reduction:.1f}%")

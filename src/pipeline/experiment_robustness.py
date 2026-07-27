@@ -15,12 +15,19 @@ claimed without measurement):
      risk-threshold-only policy) but with moderately elevated uncertainty
      (novel/unusual behaviour to the model). Compares the full fused
      policy's action mix against a risk-only policy on the same samples.
+
+Repeated over ten runs (matching the multi-seed treatment already applied
+elsewhere) to report mean +/- std rather than a single run. Replay and PCR
+corruption use os.urandom internally (via TPMSimulator.new_nonce), so each
+run already draws fresh randomness without an explicit seed; the evasive
+population is explicitly reseeded per run.
 """
 
 from __future__ import annotations
 
 import csv
 import random
+import statistics
 from pathlib import Path
 
 from agentic_sabre.contracts import FusionOutput
@@ -30,7 +37,7 @@ from policy.zero_trust import PolicyThresholds, ZeroTrustPolicyEngine
 from tpm.simulator import PCRVector, TrustedBaseline, TPMSimulator, measure
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results"
-SEED = 42
+SEEDS = list(range(10))
 N = 5000
 
 
@@ -77,8 +84,8 @@ def _sample_evasive(rng: random.Random) -> FusionOutput:
     return FusionOutput(prob=risk, uncert=uncert)
 
 
-def evasive_population_comparison(n: int) -> dict:
-    rng = random.Random(SEED)
+def evasive_population_comparison(n: int, seed: int) -> dict:
+    rng = random.Random(seed)
     thresholds = PolicyThresholds()
     engine = ZeroTrustPolicyEngine(thresholds)
 
@@ -104,7 +111,12 @@ def evasive_population_comparison(n: int) -> dict:
         for a in decision.actions:
             fused_counts[a.value] = fused_counts.get(a.value, 0) + 1
 
-    return {"risk_only": risk_only_counts, "fused": fused_counts}
+    return {
+        "risk_only_allow": risk_only_counts.get("allow", 0) / n,
+        "risk_only_monitor": risk_only_counts.get("monitor", 0) / n,
+        "fused_allow": fused_counts.get("allow", 0) / n,
+        "fused_monitor": fused_counts.get("monitor", 0) / n,
+    }
 
 
 def run():
@@ -112,28 +124,43 @@ def run():
     tpm = TPMSimulator(baseline)
     pcr = _trusted_pcr()
 
-    replay_rate = replay_attack_detection(tpm, pcr, N)
-    corruption_rates = partial_pcr_corruption_detection(tpm, N)
-    evasive = evasive_population_comparison(N)
+    replay_rates = [replay_attack_detection(tpm, pcr, N) for _ in SEEDS]
+    corruption_runs = [partial_pcr_corruption_detection(tpm, N) for _ in SEEDS]
+    evasive_runs = [evasive_population_comparison(N, seed) for seed in SEEDS]
+
+    rows = []
+    rows.append({
+        "experiment": "replay_attack", "condition": "all",
+        "mean": statistics.fmean(replay_rates), "std": statistics.pstdev(replay_rates),
+        "n_seeds": len(SEEDS),
+    })
+    for reg in ["firmware", "secure_boot", "vm_policy"]:
+        values = [run_[reg] for run_ in corruption_runs]
+        rows.append({
+            "experiment": "partial_pcr_corruption", "condition": reg,
+            "mean": statistics.fmean(values), "std": statistics.pstdev(values),
+            "n_seeds": len(SEEDS),
+        })
+    for key in ["risk_only_allow", "risk_only_monitor", "fused_allow", "fused_monitor"]:
+        values = [run_[key] for run_ in evasive_runs]
+        rows.append({
+            "experiment": "evasive_population", "condition": key,
+            "mean": statistics.fmean(values), "std": statistics.pstdev(values),
+            "n_seeds": len(SEEDS),
+        })
 
     RESULTS_DIR.mkdir(exist_ok=True)
     out_path = RESULTS_DIR / "robustness_experiments.csv"
     with open(out_path, "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(["experiment", "condition", "metric", "value"])
-        writer.writerow(["replay_attack", "all", "detection_rate", replay_rate])
-        for reg, rate in corruption_rates.items():
-            writer.writerow(["partial_pcr_corruption", reg, "detection_rate", rate])
-        for policy_name, counts in evasive.items():
-            for action, count in sorted(counts.items()):
-                writer.writerow(["evasive_population", policy_name, action, count / N])
+        writer = csv.DictWriter(f, fieldnames=["experiment", "condition", "mean", "std", "n_seeds"])
+        writer.writeheader()
+        writer.writerows(rows)
 
-    return out_path, replay_rate, corruption_rates, evasive
+    return out_path, rows
 
 
 if __name__ == "__main__":
-    path, replay_rate, corruption_rates, evasive = run()
+    path, rows = run()
     print(f"Wrote {path}")
-    print("replay_attack detection_rate:", replay_rate)
-    print("partial_pcr_corruption:", corruption_rates)
-    print("evasive_population:", evasive)
+    for row in rows:
+        print(row)

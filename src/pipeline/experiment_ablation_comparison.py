@@ -32,12 +32,16 @@ populations from the threat model (Section 3, Scenario 1 and Scenario 2):
                             entirely, and low for behaviour-aware variants.
   - key_release_denial_accuracy: fraction of all UNTRUSTED-platform sessions
                             (both populations) where deny_key is issued.
+
+Repeated over ten seeds (matching the multi-seed treatment already applied
+to Table 2) to report mean +/- std rather than a single stochastic run.
 """
 
 from __future__ import annotations
 
 import csv
 import random
+import statistics
 from pathlib import Path
 
 from agentic_sabre.contracts import FusionOutput
@@ -48,7 +52,10 @@ from tpm.simulator import TrustedBaseline, TPMSimulator, measure
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results"
 N_PER_CELL = 5000
-SEED = 42
+SEEDS = list(range(10))
+VARIANTS = ["risk_only", "risk_uncertainty", "attestation_only", "full_fused"]
+METRICS = ["unsafe_allow_rate", "missed_ransomware_rate",
+           "key_release_denial_accuracy", "trusted_benign_allow_rate"]
 
 
 def _trusted_pcr():
@@ -110,7 +117,7 @@ def full_fused_policy(
     return {a.value for a in decision.actions}
 
 
-def run():
+def _run_once(seed: int) -> dict:
     thresholds = PolicyThresholds()
     engine = ZeroTrustPolicyEngine(thresholds)
     baseline = TrustedBaseline(pcr_vector=_trusted_pcr())
@@ -118,13 +125,12 @@ def run():
     trusted_pcr = _trusted_pcr()
     untrusted_pcr = _untrusted_pcr()
 
-    rng = random.Random(SEED)
+    rng = random.Random(seed)
 
-    variants = ["risk_only", "risk_uncertainty", "attestation_only", "full_fused"]
-    unsafe_allow = {v: 0 for v in variants}       # Scenario 1: untrusted + benign-looking
-    missed_ransomware = {v: 0 for v in variants}  # Scenario 2: trusted + ransomware-like
-    key_denied_untrusted = {v: 0 for v in variants}  # all untrusted-platform sessions
-    trusted_benign_allow = {v: 0 for v in variants}  # usability: trusted + benign-looking
+    unsafe_allow = {v: 0 for v in VARIANTS}
+    missed_ransomware = {v: 0 for v in VARIANTS}
+    key_denied_untrusted = {v: 0 for v in VARIANTS}
+    trusted_benign_allow = {v: 0 for v in VARIANTS}
 
     n_untrusted_total = 0
     n_trusted_benign_total = 0
@@ -150,41 +156,53 @@ def run():
             }
 
             if population == "untrusted_benign":
-                for v in variants:
+                for v in VARIANTS:
                     if actions[v] == {"allow"}:
                         unsafe_allow[v] += 1
 
             if population == "trusted_ransomware":
-                for v in variants:
+                for v in VARIANTS:
                     if actions[v] == {"allow"}:
                         missed_ransomware[v] += 1
 
             if population == "trusted_benign":
                 n_trusted_benign_total += 1
-                for v in variants:
+                for v in VARIANTS:
                     if actions[v] == {"allow"}:
                         trusted_benign_allow[v] += 1
 
             if not attestation_passed_gt:
                 n_untrusted_total += 1
-                for v in variants:
+                for v in VARIANTS:
                     if "deny_key" in actions[v]:
                         key_denied_untrusted[v] += 1
 
-    rows = []
-    for v in variants:
-        rows.append({
-            "variant": v,
+    return {
+        v: {
             "unsafe_allow_rate": unsafe_allow[v] / N_PER_CELL,
             "missed_ransomware_rate": missed_ransomware[v] / N_PER_CELL,
             "key_release_denial_accuracy": key_denied_untrusted[v] / n_untrusted_total,
             "trusted_benign_allow_rate": trusted_benign_allow[v] / n_trusted_benign_total,
-        })
+        }
+        for v in VARIANTS
+    }
+
+
+def run():
+    per_seed = [_run_once(seed) for seed in SEEDS]
+
+    rows = []
+    for v in VARIANTS:
+        row = {"variant": v, "n_seeds": len(SEEDS)}
+        for metric in METRICS:
+            values = [result[v][metric] for result in per_seed]
+            row[f"{metric}_mean"] = statistics.fmean(values)
+            row[f"{metric}_std"] = statistics.pstdev(values)
+        rows.append(row)
 
     RESULTS_DIR.mkdir(exist_ok=True)
     out_path = RESULTS_DIR / "ablation_comparison.csv"
-    fieldnames = ["variant", "unsafe_allow_rate", "missed_ransomware_rate",
-                  "key_release_denial_accuracy", "trusted_benign_allow_rate"]
+    fieldnames = ["variant", "n_seeds"] + [f"{m}_{stat}" for m in METRICS for stat in ("mean", "std")]
     with open(out_path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()

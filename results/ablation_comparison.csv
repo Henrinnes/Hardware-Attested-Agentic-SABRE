@@ -1,5 +1,5 @@
-variant,unsafe_allow_rate,missed_ransomware_rate,key_release_denial_accuracy,trusted_benign_allow_rate
-risk_only,0.9998,0.0,0.0,1.0
-risk_uncertainty,0.9944,0.0,0.0,0.993
-attestation_only,0.0,1.0,1.0,1.0
-full_fused,0.0,0.0,1.0,0.993
+variant,n_seeds,unsafe_allow_rate_mean,unsafe_allow_rate_std,missed_ransomware_rate_mean,missed_ransomware_rate_std,key_release_denial_accuracy_mean,key_release_denial_accuracy_std,trusted_benign_allow_rate_mean,trusted_benign_allow_rate_std
+risk_only,10,0.9999600000000001,7.999999999999118e-05,4e-05,8e-05,0.0,0.0,0.9999,0.00013416407864997261
+risk_uncertainty,10,0.994,0.0008438009243891797,2e-05,6e-05,0.0,0.0,0.9936999999999999,0.0009262828941527575
+attestation_only,10,0.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0
+full_fused,10,0.0,0.0,2e-05,6e-05,1.0,0.0,0.9936999999999999,0.0009262828941527575
