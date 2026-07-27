@@ -24,15 +24,22 @@ FIGURES_DIR = Path(__file__).resolve().parents[2] / "paper" / "figures"
 
 # One colour per distinct action (set) actually reachable, matching Table 1's
 # 7 rows: 4 on the trusted (Pass) plane, 3 on the untrusted (Fail) plane.
+# `actions` lists the raw action names; the lookup key is their sorted join,
+# built the same way as the actual action-set string from policy_decision.actions,
+# so it can never drift out of sync with how points are collected below.
 SERIES = [
-    ("allow", "#2a9d8f", 1),
-    ("monitor", "#e9c46a", 1),
-    ("quarantine", "#f4a261", 1),
-    ("escalate", "#e76f51", 1),
-    ("deny_key", "#a8dadc", 0),
-    ("deny_key+isolate", "#457b9d", 0),
-    ("deny_key+isolate+escalate", "#1d3557", 0),
+    (["allow"], "#2a9d8f", 1),
+    (["monitor"], "#e9c46a", 1),
+    (["quarantine"], "#f4a261", 1),
+    (["escalate"], "#e76f51", 1),
+    (["deny_key"], "#a8dadc", 0),
+    (["deny_key", "isolate"], "#457b9d", 0),
+    (["deny_key", "isolate", "escalate"], "#1d3557", 0),
 ]
+
+
+def _key(actions: list[str]) -> str:
+    return "+".join(sorted(actions))
 
 
 def _trusted_pcr():
@@ -52,9 +59,10 @@ def main(n_points: int = 2500, seed: int = 7):
     pcrs = {1: _trusted_pcr(), 0: _untrusted_pcr()}
 
     points: dict[str, tuple[list[float], list[float], list[float]]] = {
-        label: ([], [], []) for label, _, _ in SERIES
+        _key(actions): ([], [], []) for actions, _, _ in SERIES
     }
 
+    counts: dict[str, int] = {k: 0 for k in points}
     for z in (0, 1):
         pcr = pcrs[z]
         for _ in range(n_points):
@@ -62,18 +70,30 @@ def main(n_points: int = 2500, seed: int = 7):
             uncert = rng.uniform(0.0, 1.0)
             result = pipeline.evaluate_session(pcr, FusionOutput(prob=risk, uncert=uncert))
             action_set = "+".join(sorted(a.value for a in result.policy_decision.actions))
-            if action_set in points:
-                xs, ys, zs = points[action_set]
-                xs.append(risk)
-                ys.append(uncert)
-                zs.append(z)
+            assert action_set in points, f"unexpected action set {action_set!r} not in SERIES"
+            xs, ys, zs = points[action_set]
+            xs.append(risk)
+            ys.append(uncert)
+            zs.append(z)
+            counts[action_set] += 1
+
+    for key, n in counts.items():
+        print(f"{key}: {n} points")
+        assert n > 0, f"{key!r} got zero points -- check SERIES/threshold config"
 
     fig = plt.figure(figsize=(4.2, 3.6))
     ax = fig.add_subplot(111, projection="3d")
 
-    for label, color, _ in SERIES:
-        xs, ys, zs = points[label]
-        ax.scatter(xs, ys, zs, s=3, c=color, label=label, linewidths=0, depthshade=True)
+    # Draw larger/background categories first, smaller ones last, so thin
+    # regions aren't hidden by matplotlib 3D's per-collection z-order, but
+    # keep the legend in the original, logical (Pass-then-Fail) order.
+    handles = {}
+    draw_order = sorted(SERIES, key=lambda s: -len(points[_key(s[0])][0]))
+    for actions, color, _ in draw_order:
+        key = _key(actions)
+        xs, ys, zs = points[key]
+        label = "+".join(actions)
+        handles[key] = ax.scatter(xs, ys, zs, s=3, c=color, label=label, linewidths=0, depthshade=True)
 
     ax.set_xlabel("Fused risk score", fontsize=8, labelpad=2)
     ax.set_ylabel("Max uncertainty", fontsize=8, labelpad=2)
@@ -82,8 +102,10 @@ def main(n_points: int = 2500, seed: int = 7):
     ax.set_zticklabels(["Fail", "Pass"], fontsize=7)
     ax.tick_params(axis="both", labelsize=7)
     ax.view_init(elev=18, azim=-60)
-    ax.legend(loc="upper left", bbox_to_anchor=(-0.02, 1.02), fontsize=5.5,
-              markerscale=2, frameon=False, ncol=1)
+    ordered_handles = [handles[_key(actions)] for actions, _, _ in SERIES]
+    ordered_labels = ["+".join(actions) for actions, _, _ in SERIES]
+    ax.legend(ordered_handles, ordered_labels, loc="upper left", bbox_to_anchor=(-0.02, 1.02),
+              fontsize=5.5, markerscale=2, frameon=False, ncol=1)
     fig.tight_layout()
 
     FIGURES_DIR.mkdir(exist_ok=True)
