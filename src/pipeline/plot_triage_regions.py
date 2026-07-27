@@ -17,7 +17,7 @@ from tpm.simulator import TrustedBaseline, measure
 
 from agentic_sabre.contracts import FusionOutput
 
-FIGURES_DIR = Path(__file__).resolve().parents[2] / "figures"
+FIGURES_DIR = Path(__file__).resolve().parents[2] / "paper" / "figures"
 
 ACTION_COLORS = {
     PolicyAction.ALLOW: "#2a9d8f",
