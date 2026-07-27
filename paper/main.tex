@@ -151,13 +151,16 @@ We formalise the framework to make explicit what is currently threshold-heuristi
 \textbf{Uncertainty formulation.} Following \citet{kabuye2026sabre,gal2016dropout}, each expert agent $i$ produces $T$ MC-Dropout forward passes $\{p_i^{(t)}\}_{t=1}^T$; agent uncertainty is the predictive standard deviation $\sigma_i=\mathrm{std}(\{p_i^{(t)}\})$, and the fused uncertainty is $u=\max_i \sigma_i$ -- the max, not the mean, so one unreliable agent cannot be masked by confident peers.
 
 \textbf{Trust formulation.} The attestation predicate is
-\begin{equation}
-a = \mathbb{1}\big[\,\mathrm{quote.is\_valid\_for}(\mathrm{pcr},\mathrm{nonce}) \,\wedge\, \mathrm{pcr}=\mathrm{baseline}\,\big],
-\end{equation}
+\begin{center}
+\resizebox{\linewidth}{!}{$\displaystyle
+a = \mathbb{1}\big[\,\mathrm{quote.is\_valid\_for}(\mathrm{pcr},\mathrm{nonce}) \,\wedge\, \mathrm{pcr}=\mathrm{baseline}\,\big]
+$}
+\end{center}
 a conjunction of quote freshness and exact measured-state match; $a$ is independent of $(r,u,c)$ by construction, since attestation (Algorithm~\ref{alg:pipeline}, lines 1--6) touches no behavioural state.
 
 \textbf{Policy function.} The policy is $\pi_\Theta: [0,1]\times[0,1]\times\{0,1\}\times\mathcal{C} \to 2^{\mathcal{A}}$, $\mathcal{A}=\{\textsc{Allow}, \textsc{Monitor}, \textsc{Quarantine}, \textsc{DenyKey}, \textsc{Escalate}, \textsc{Isolate}\}$, parameterised by thresholds $\Theta=(\tau_{\text{med}},\tau_{\text{high}},\kappa)$. Writing $\rho(r)=\textsc{High}$ if $r\ge\tau_{\text{high}}$, $\textsc{Med}$ if $\tau_{\text{med}}\le r<\tau_{\text{high}}$, else $\textsc{Low}$; and $\upsilon(u)=\textsc{High}$ if $u\ge\kappa$ else $\textsc{Low}$; Table~\ref{tab:policy} is exactly
-\begin{equation}
+\begin{center}
+\resizebox{\linewidth}{!}{$\displaystyle
 \pi_\Theta(r,u,a,c) =
 \begin{cases}
 \{\textsc{Allow}\} & a{=}1,\rho{=}\textsc{Low},\upsilon{=}\textsc{Low} \\
@@ -168,12 +171,15 @@ a conjunction of quote freshness and exact measured-state match; $a$ is independ
 \{\textsc{DenyKey},\textsc{Isolate},\textsc{Escalate}\} & a{=}0,\rho{=}\textsc{High},\upsilon{=}\textsc{High} \\
 \{\textsc{DenyKey}\} & a{=}0, \text{otherwise}
 \end{cases}
-\end{equation}
+$}
+\end{center}
 
 \textbf{Deferred optimisation objective.} $\Theta$ is currently fixed by default rather than learned. Stating the objective precisely is a prerequisite for optimising it later:
-\begin{equation}
+\begin{center}
+\resizebox{\linewidth}{!}{$\displaystyle
 \Theta^\star = \arg\min_{\Theta} \; \mathbb{E}\big[\,c_{\text{FN}}\,\mathbb{1}[\text{miss}] + c_{\text{FP}}\,\mathbb{1}[\text{over-contain}] + c_{\text{esc}}\,\mathbb{1}[\text{escalate}]\,\big]
-\end{equation}
+$}
+\end{center}
 over a labelled validation distribution, with $c_{\text{FN}} \gg c_{\text{FP}} > c_{\text{esc}}$ encoding that a missed ransomware session is costlier than unnecessary containment, which is costlier than routine monitoring. This is exactly the score-space threshold optimisation already solved for the base framework's own $\tau,\kappa$ (escalation cut from $58.3\%$ to $30.6\%$, \citet{anontifs2026}); we defer solving it for $\Theta$ only because it needs the labelled RanSMAP-derived validation split not yet integrated into this pipeline (Background section above).
 
 \textbf{Computational complexity.} Both the attestation check and $\pi_\Theta$ are $O(1)$: attestation is two fixed-size hash computations plus one digest comparison; $\pi_\Theta$ is a bounded sequence of threshold comparisons over Table~\ref{tab:policy}'s seven rows. Neither depends on telemetry window length or agent count, and no session's evaluation reads another session's state, so per-session cost is constant and sessions are independent -- the property the scalability argument below relies on.
