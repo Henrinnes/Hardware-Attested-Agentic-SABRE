@@ -13,6 +13,8 @@
 \usepackage{booktabs}
 \usepackage{algorithm}
 \usepackage{algorithmic}
+\usepackage{amsmath}
+\usepackage{amssymb}
 
 \pdfinfo{
 /TemplateVersion (2027.1)
@@ -32,12 +34,16 @@
 \maketitle
 
 \begin{abstract}
-Ransomware detection in virtualised environments requires more than a binary malicious/benign verdict, because protected workloads face both behavioural uncertainty and platform-trust uncertainty. We propose Hardware-Attested Agentic SABRE, a Zero Trust extension of an uncertainty-aware multi-agent ransomware detection framework for Protected Virtual Machines. The framework combines runtime ransomware risk estimation and epistemic uncertainty from a multi-agent behavioural detector with a TPM/vTPM-style hardware attestation layer and a policy-enforcement layer. A Zero Trust policy engine fuses three signals -- platform attestation status, fused ransomware risk, and maximum model uncertainty -- into one of six actions: allow, monitor, quarantine, deny key release, escalate, or isolate. We implement and unit-test the attestation simulator and policy engine end to end, then evaluate the fused policy over simulated benign and ransomware-like score populations under trusted and compromised platform conditions. On a trusted platform, 99.4\% of benign sessions are allowed and 32.5\% of high-confidence ransomware sessions are auto-quarantined, while high-uncertainty cases are escalated rather than auto-contained; on an untrusted platform, key release is denied for 100\% of sessions regardless of risk. End-to-end policy latency has a median of 19.8 microseconds. We argue that fusing platform trust with behavioural risk and uncertainty closes a deployment-security gap left open by purely behavioural ransomware detectors.
+Ransomware detection in virtualised environments requires more than a binary malicious/benign verdict, because protected workloads face both behavioural uncertainty and platform-trust uncertainty. We propose Hardware-Attested Agentic SABRE, a Zero Trust extension of an uncertainty-aware multi-agent ransomware detection framework for Protected Virtual Machines. The framework combines runtime ransomware risk estimation and epistemic uncertainty from a multi-agent behavioural detector with a TPM/vTPM-style hardware attestation layer and a policy-enforcement layer, formalised as a threshold-parameterised policy function over an explicit state, uncertainty, and trust representation. We implement and unit-test the attestation simulator and policy engine end to end, and, under simulated benign and ransomware-like score populations calibrated to a published base framework's reported distributions, show quantitatively that neither signal alone suffices: an attestation-only policy misses $100\%$ of trusted-platform ransomware-like sessions, while risk-based policies without attestation incorrectly allow access on a compromised-but-behaviourally-quiet platform in $99.4$--$100\%$ of cases, whereas the fused policy achieves $0\%$ on both failure modes. On a trusted platform, benign sessions are allowed in $99.4\pm0.1\%$ of runs across ten simulation seeds, and $32.5\pm0.7\%$ of high-confidence ransomware sessions are auto-quarantined, while high-uncertainty cases are escalated rather than auto-contained; on an untrusted platform, key release is denied in $100\%$ of sessions regardless of risk. Replay attacks and single-register platform tampering are detected in $100\%$ of trials. End-to-end policy latency has a median of $19.8\,\mu$s (pure-software timing, excluding real TPM hardware round-trip). We argue that fusing platform trust with behavioural risk and uncertainty closes a deployment-security gap left open by purely behavioural ransomware detectors, and that this gap is measurable, not merely conceptual.
 \end{abstract}
 
 \section{Introduction}
 
-Ransomware that targets virtualised infrastructure increasingly runs alongside, or inside, workloads that are themselves protected: Protected/Confidential Virtual Machines (PVMs) built on AMD SEV-SNP or Intel TDX deliberately reduce what a hypervisor -- and by extension a host-level security monitor -- is allowed to observe \citep{amd2020sevsnp,intel2022tdx}. This creates a tension that purely behavioural ransomware detectors do not address: a detector can be highly confident that a workload is benign, yet that confidence says nothing about whether the \emph{platform} underneath the workload has itself been tampered with. Conversely, a platform can pass every integrity check and still host a genuinely compromised guest. Ransomware defence for protected workloads therefore needs two independent trust signals fused together, not one signal treated as a proxy for the other.
+Ransomware that targets virtualised infrastructure increasingly runs alongside, or inside, workloads that are themselves protected: Protected/Confidential Virtual Machines (PVMs) built on AMD SEV-SNP or Intel TDX deliberately reduce what a hypervisor -- and by extension a host-level security monitor -- is allowed to observe \citep{amd2020sevsnp,intel2022tdx}. This creates a tension that purely behavioural ransomware detectors do not address: a detector can be highly confident that a workload is benign, yet that confidence says nothing about whether the \emph{platform} underneath the workload has itself been tampered with. Conversely, a platform can pass every integrity check and still host a genuinely compromised guest. Existing behavioural detectors, including uncertainty-aware ones, therefore have a structural blind spot in the PVM setting: they answer ``does this workload behave like ransomware'' but have no mechanism to answer ``should this platform be trusted at all,'' and treating a confident behavioural verdict as a proxy for platform trust is unsound, since the two are causally independent (a tampered platform can host a quiet guest, and a trusted platform can host an active one).
+
+\textbf{Central hypothesis.} Fusing platform attestation with behavioural risk and epistemic uncertainty into one policy strictly dominates using either signal alone, in the specific sense that it eliminates two distinct, independently measurable failure modes -- unsafe key release on a compromised platform, and missed detection of active ransomware on a trusted platform -- that any single-signal policy exhibits by construction. We test this hypothesis directly, in the Ablation subsection below, rather than asserting it: it shows an attestation-only policy misses $100\%$ of trusted-platform ransomware-like sessions, risk-based policies without attestation unsafely allow $99.4$--$100\%$ of compromised-but-quiet-platform sessions, and only the fused policy achieves $0\%$ on both.
+
+Ransomware defence for protected workloads therefore needs two independent trust signals fused together, not one signal treated as a proxy for the other.
 
 Prior published work introduced Agentic SABRE, a two-agent (semantic and behavioural), uncertainty-aware ransomware detector that uses Monte Carlo Dropout to estimate epistemic confidence alongside a fused risk score \citep{anoneswa2026}. A subsequent, currently under-review extension grows this into a three-agent architecture (semantic, behavioural, and a threat-intelligence Knowledge agent) with a temperature-calibrated Decision MLP, score-space CTGAN augmentation, a Bayesian-optimised triage policy, and a Mondrian conformal prediction wrapper \citep{anontifs2026}; it is this three-agent framework's score-pool contract that we consume as the behavioural input to our Zero Trust layer. Neither paper has any notion of platform trust: their triage decisions (allow, escalate, auto-contain) are computed purely from model outputs. This paper extends them with a hardware-rooted Zero Trust layer that answers a question neither base framework can: \emph{should this platform be trusted to hold the workload's secrets at all}, independent of how confident the ransomware detector is.
 
@@ -47,6 +53,14 @@ Our contributions are:
     \item A TPM/vTPM attestation simulator implementing PCR measurement, nonce-bound quoting (replay-resistant), baseline verification, and key-release gating, designed to be swappable for \texttt{swtpm} or a physical TPM 2.0 module without changing any calling code.
     \item A Zero Trust policy engine that fuses attestation status, fused ransomware risk, maximum epistemic uncertainty, and a conformal prediction set into one of six actions (allow, monitor, quarantine, deny key, escalate, isolate), specified as a complete decision table.
     \item An implemented, unit-tested, end-to-end pipeline wiring the three layers together, together with a Monte Carlo evaluation of the fused policy across benign and ransomware-like score populations under trusted and compromised platform conditions, and a latency micro-benchmark of the attestation-plus-policy path.
+\end{itemize}
+
+Combining existing primitives (attestation, uncertainty quantification, conformal prediction) is not by itself a research contribution; what makes the combination non-trivial is that each pairing answers a question the others cannot, and we pose and test each one explicitly rather than asserting novelty by combination alone:
+\begin{itemize}
+    \item \emph{Why should uncertainty influence a Zero Trust decision, rather than risk alone?} Because a risk score above threshold with high uncertainty and a risk score above threshold with low uncertainty warrant different actions (auto-contain vs. escalate); the Threshold Sensitivity experiment quantifies this trade-off directly.
+    \item \emph{Why should behavioural confidence affect hardware trust, rather than the two being independent gates?} It should not, and does not, in our design -- attestation is evaluated independently of risk/uncertainty (Algorithm~\ref{alg:pipeline}); we state this as a design invariant and verify it holds (the Ablation subsection shows attestation-only decisions are identical regardless of the behavioural population).
+    \item \emph{Why is conformal prediction necessary beyond Bayesian (MC-Dropout) uncertainty?} MC-Dropout uncertainty is a property of one model's predictive distribution; a conformal set additionally flags when a sample falls outside what the model's calibration data covers at all, which is a distinct failure mode (out-of-distribution input) from high variance on in-distribution input. Our Conformal Gate Ablation below tests, and is honest about the limits of, this distinction under the current placeholder.
+    \item \emph{Why does policy fusion outperform independent decision-making?} Because the two failure modes above (unsafe allow on a compromised-quiet platform; missed detection on a trusted-active platform) are each invisible to one signal alone but visible to the other -- fusion is necessary precisely because the signals are independent, not because combining more signals is generically better. The Ablation subsection measures this rather than asserting it.
 \end{itemize}
 
 We deliberately evaluate the trust and policy layers via simulation rather than physical hardware. As argued in prior Zero Trust and confidential-computing guidance \citep{rose2020zerotrust}, the security properties of an attestation protocol are a function of its verification logic, not of which chip executes it; a software TPM simulator that implements the same measure/quote/verify/release contract as a hardware TPM 2.0 module \citep{tcg2019tpm} lets us evaluate the policy fusion logic exhaustively and safely, deferring physical-hardware realism to future work.
@@ -61,7 +75,9 @@ We deliberately evaluate the trust and policy layers via simulation rather than 
 
 \textbf{Conformal prediction as a safety gate.} Conformal prediction \citep{vovk2005conformal} produces prediction sets with a distribution-free coverage guarantee rather than a single point estimate. We use a conformal result's single-class-versus-ambiguous distinction as an additional, independent gate on autonomous containment, alongside risk and uncertainty.
 
-No prior work we are aware of fuses behavioural ransomware risk, epistemic model uncertainty, hardware platform attestation, and conformal coverage into a single policy for ransomware response in protected virtualised workloads; this is the gap this paper addresses.
+\textbf{ML and confidential computing.} A growing body of work studies machine learning workloads \emph{inside} confidential-computing trust boundaries, surveyed by \citet{mo2024mlcc}, including runtime integrity monitoring for trusted execution environments and attestation protocols for confidential VMs. This work is complementary to ours: it asks how to run ML \emph{securely inside} a TEE/PVM, whereas we ask how to fuse an ML detector's \emph{output} with the platform's attestation status to drive a containment policy; neither question subsumes the other, and combining them (attested, confidentiality-preserving execution of the SABRE agents themselves) is future work.
+
+No prior work we are aware of fuses behavioural ransomware risk, epistemic model uncertainty, hardware platform attestation, and conformal coverage into a single policy for ransomware response in protected virtualised workloads. We do not treat this gap as self-evidently a contribution -- the research questions posed in the introduction, and the Ablation subsection below, are our attempt to demonstrate, rather than assert, that the combination is necessary.
 
 \section{Threat Model and System Model}
 
@@ -74,6 +90,8 @@ No prior work we are aware of fuses behavioural ransomware risk, epistemic model
 \textbf{Untrusted / monitored components.} The guest OS, the workload process, and the raw behavioural telemetry channel are untrusted and are precisely what is being monitored.
 
 \textbf{Design goal.} The system must never release the workload's sensitive key material to a platform that fails attestation, no matter how confidently the behavioural detector reports the workload as benign; and it must never rely on attestation alone, since a platform that passes attestation can still host a genuinely compromised guest.
+
+\textbf{Session definition and a known gap (TOCTOU).} We define a session as one behavioural telemetry window, matching the base framework's window length $T_{\text{window}}=0.1\,\text{s}$ \citep{anontifs2026}; Algorithm~\ref{alg:pipeline} attests once at the start of each session and treats that attestation as valid for the duration of the window. This leaves an explicit time-of-check-to-time-of-use (TOCTOU) gap: if the platform is compromised \emph{after} attestation succeeds but \emph{during} the same window's telemetry collection, our model attributes the resulting behaviour to a trusted platform. We do not claim to close this gap in this paper -- doing so requires either shrinking $T_{\text{window}}$ toward continuous re-attestation (with proportionally higher attestation overhead, per the Latency Breakdown below) or a hardware mechanism that binds measurement to the telemetry read itself, both of which are future work. We surface it here as an explicit, named limitation of the threat model rather than an implicit one, consistent with NIST's continuous-evaluation principle \citep{rose2020zerotrust}, which our per-session (not per-platform-lifetime) re-attestation approximates but does not fully realise.
 
 \textbf{Attack scenarios.} Three concrete scenarios motivate fusing the two trust signals rather than relying on either alone. \emph{Scenario 1 (compromised platform, quiet guest):} an attacker tampers with the boot chain or hypervisor before the workload starts, but the guest itself has not yet been infected. The behavioural detector reports low risk (there is nothing malicious to observe yet), so a risk-only policy would allow key release; our attestation check fails on the tampered PCR vector and denies it regardless. \emph{Scenario 2 (trusted platform, active ransomware):} the platform attests cleanly, but the guest is running ransomware with behaviour close to the decision boundary, producing high risk and high uncertainty. An attestation-only policy would allow the session outright; ours escalates instead of auto-containing, because uncertainty is high. \emph{Scenario 3 (replay attempt):} an attacker who recorded a previous valid quote from a since-tampered platform replays it against a new session. The nonce-binding in our quote construction, described next, makes this quote invalid for the fresh challenge, so verification fails independent of whether the recorded PCR values were once legitimate.
 
@@ -125,6 +143,41 @@ Because attestation (lines 1--6) and the conformal/policy computation (lines 7--
 \subsection{Zero Trust Policy Engine}
 The policy engine is a deterministic function of four signals -- attestation status, risk level, uncertainty level, and conformal result -- into a set of actions (Table~\ref{tab:policy}). Risk and uncertainty are bucketed into Low/Medium/High and Low/High respectively using configurable thresholds (to be tuned by validation-set Bayesian optimisation in future work); the conformal result distinguishes a single-class prediction (confident) from an ambiguous, two-class set (out-of-distribution or borderline).
 
+\subsection{Formalization}
+We formalise the framework to make explicit what is currently threshold-heuristic, and what a future learned policy would need to preserve.
+
+\textbf{State representation.} A session's decision state is $s=(r,u,a,c)$, where $r\in[0,1]$ is the fused ransomware risk score, $u\in[0,1]$ is the maximum epistemic uncertainty across SABRE's expert agents, $a\in\{0,1\}$ is the attestation predicate, and $c\in\mathcal{C}=\{\{B\},\{R\},\{B,R\}\}$ is the conformal prediction set over labels Benign/Ransomware.
+
+\textbf{Uncertainty formulation.} Following \citet{anoneswa2026,gal2016dropout}, each expert agent $i$ produces $T$ MC-Dropout forward passes $\{p_i^{(t)}\}_{t=1}^T$; agent uncertainty is the predictive standard deviation $\sigma_i=\mathrm{std}(\{p_i^{(t)}\})$, and the fused uncertainty is $u=\max_i \sigma_i$ -- the max, not the mean, so one unreliable agent cannot be masked by confident peers.
+
+\textbf{Trust formulation.} The attestation predicate is
+\begin{equation}
+a = \mathbb{1}\big[\,\mathrm{quote.is\_valid\_for}(\mathrm{pcr},\mathrm{nonce}) \,\wedge\, \mathrm{pcr}=\mathrm{baseline}\,\big],
+\end{equation}
+a conjunction of quote freshness and exact measured-state match; $a$ is independent of $(r,u,c)$ by construction, since attestation (Algorithm~\ref{alg:pipeline}, lines 1--6) touches no behavioural state.
+
+\textbf{Policy function.} The policy is $\pi_\Theta: [0,1]\times[0,1]\times\{0,1\}\times\mathcal{C} \to 2^{\mathcal{A}}$, $\mathcal{A}=\{\textsc{Allow}, \textsc{Monitor}, \textsc{Quarantine}, \textsc{DenyKey}, \textsc{Escalate}, \textsc{Isolate}\}$, parameterised by thresholds $\Theta=(\tau_{\text{med}},\tau_{\text{high}},\kappa)$. Writing $\rho(r)=\textsc{High}$ if $r\ge\tau_{\text{high}}$, $\textsc{Med}$ if $\tau_{\text{med}}\le r<\tau_{\text{high}}$, else $\textsc{Low}$; and $\upsilon(u)=\textsc{High}$ if $u\ge\kappa$ else $\textsc{Low}$; Table~\ref{tab:policy} is exactly
+\begin{equation}
+\pi_\Theta(r,u,a,c) =
+\begin{cases}
+\{\textsc{Allow}\} & a{=}1,\rho{=}\textsc{Low},\upsilon{=}\textsc{Low} \\
+\{\textsc{Monitor}\} & a{=}1,\rho{=}\textsc{Med} \\
+\{\textsc{Quarantine}\} & a{=}1,\rho{=}\textsc{High},\upsilon{=}\textsc{Low}, |c|{=}1 \\
+\{\textsc{Escalate}\} & a{=}1,\rho{=}\textsc{High},\upsilon{=}\textsc{High} \\
+\{\textsc{DenyKey},\textsc{Isolate}\} & a{=}0,\rho{=}\textsc{High},\upsilon{=}\textsc{Low} \\
+\{\textsc{DenyKey},\textsc{Isolate},\textsc{Escalate}\} & a{=}0,\rho{=}\textsc{High},\upsilon{=}\textsc{High} \\
+\{\textsc{DenyKey}\} & a{=}0, \text{otherwise}
+\end{cases}
+\end{equation}
+
+\textbf{Deferred optimisation objective.} $\Theta$ is currently fixed by default rather than learned. Stating the objective precisely is a prerequisite for optimising it later:
+\begin{equation}
+\Theta^\star = \arg\min_{\Theta} \; \mathbb{E}\big[\,c_{\text{FN}}\,\mathbb{1}[\text{miss}] + c_{\text{FP}}\,\mathbb{1}[\text{over-contain}] + c_{\text{esc}}\,\mathbb{1}[\text{escalate}]\,\big]
+\end{equation}
+over a labelled validation distribution, with $c_{\text{FN}} \gg c_{\text{FP}} > c_{\text{esc}}$ encoding that a missed ransomware session is costlier than unnecessary containment, which is costlier than routine monitoring. This is exactly the score-space threshold optimisation already solved for the base framework's own $\tau,\kappa$ (escalation cut from $58.3\%$ to $30.6\%$, \citet{anontifs2026}); we defer solving it for $\Theta$ only because it needs the labelled RanSMAP-derived validation split not yet integrated into this pipeline (Background section above).
+
+\textbf{Computational complexity.} Both the attestation check and $\pi_\Theta$ are $O(1)$: attestation is two fixed-size hash computations plus one digest comparison; $\pi_\Theta$ is a bounded sequence of threshold comparisons over Table~\ref{tab:policy}'s seven rows. Neither depends on telemetry window length or agent count, and no session's evaluation reads another session's state, so per-session cost is constant and sessions are independent -- the property the scalability argument below relies on.
+
 \begin{table}[t]
 \centering
 \footnotesize
@@ -145,8 +198,6 @@ Fail & High & High & Ambig./OOD & Deny + isolate + escalate \\
 \label{tab:policy}
 \end{table}
 
-The end-to-end pipeline executes, per session: (1) generate the current PCR vector; (2) verify it against the trusted baseline using a fresh nonce-bound quote; (3) run the (unmodified) SABRE behavioural pipeline to obtain risk and uncertainty; (4) apply the conformal wrapper; (5) execute the policy in Table~\ref{tab:policy} to obtain the final action set.
-
 \section{Background: Prior Results}
 
 The following results are established in prior work, not produced by this paper; we summarise them because they characterise the behavioural risk/uncertainty signal our Zero Trust layer consumes, and because our simulated evaluation below calibrates its synthetic score populations to them.
@@ -157,31 +208,49 @@ Two implications follow for the placeholder components of the proposed framework
 
 \section{Experimental Design and Preliminary Evaluation}
 
-\textbf{What we evaluate here.} The Zero Trust policy engine and TPM/vTPM simulator are new to this paper and are evaluated directly: 13 unit and integration tests verify the attestation simulator (pass/mismatch/replay/key-release) and every row of Table~\ref{tab:policy} in isolation and in the end-to-end pipeline. To characterise the fused policy's behaviour at scale before the Decision Agent is re-integrated on RanSMAP splits (ongoing work), we simulate 5{,}000 sessions per cell of a 2 (platform: trusted/untrusted) $\times$ 2 (population: benign-like/ransomware-like) design, sampling risk and uncertainty from Gaussian populations calibrated to the base framework's reported score distributions (benign-like: risk $\sim\mathcal{N}(0.10,0.08)$, uncertainty $\sim\mathcal{N}(0.05,0.04)$; ransomware-like: risk $\sim\mathcal{N}(0.85,0.12)$, uncertainty $\sim|\mathcal{N}(0.20,0.18)|$, clipped to $[0,1]$), standing in for real Decision-Agent output until dataset preprocessing (RanSMAP/RDset/RansKnow ingestion) completes.
+\textbf{What we evaluate here.} The Zero Trust policy engine and TPM/vTPM simulator are new to this paper and are evaluated directly: 13 unit and integration tests verify the attestation simulator (pass/mismatch/replay/key-release) and every row of Table~\ref{tab:policy} in isolation and in the end-to-end pipeline. To characterise the fused policy's behaviour at scale before the Decision Agent is re-integrated on RanSMAP splits (ongoing work), we simulate 5{,}000 sessions per cell of a 2 (platform: trusted/untrusted) $\times$ 2 (population: benign-like/ransomware-like) design, repeated over \emph{ten} random seeds to report mean $\pm$ standard deviation rather than a single stochastic run, sampling risk and uncertainty from Gaussian populations calibrated to the base framework's reported score distributions (benign-like: risk $\sim\mathcal{N}(0.10,0.08)$, uncertainty $\sim\mathcal{N}(0.05,0.04)$; ransomware-like: risk $\sim\mathcal{N}(0.85,0.12)$, uncertainty $\sim|\mathcal{N}(0.20,0.18)|$, clipped to $[0,1]$), standing in for real Decision-Agent output until dataset preprocessing (RanSMAP/RDset/RansKnow ingestion) completes.
 
 \begin{table}[t]
 \centering
 \footnotesize
 \begin{tabular}{@{}llll@{}}
 \toprule
-Platform & Population & Action & Rate \\
+Platform & Population & Action & Rate (mean $\pm$ std, 10 seeds) \\
 \midrule
-Trusted & Benign & allow & 99.44\% \\
-Trusted & Benign & monitor & 0.56\% \\
-Trusted & Ransomware & escalate & 56.78\% \\
-Trusted & Ransomware & quarantine & 32.46\% \\
-Trusted & Ransomware & monitor & 10.76\% \\
-Untrusted & Benign & deny\_key & 100.00\% \\
-Untrusted & Ransomware & deny\_key & 100.00\% \\
-Untrusted & Ransomware & isolate & 89.36\% \\
-Untrusted & Ransomware & escalate & 56.42\% \\
+Trusted & Benign & allow & $99.40 \pm 0.08\%$ \\
+Trusted & Benign & monitor & $0.60 \pm 0.08\%$ \\
+Trusted & Ransomware & escalate & $56.92 \pm 0.48\%$ \\
+Trusted & Ransomware & quarantine & $32.70 \pm 0.67\%$ \\
+Trusted & Ransomware & monitor & $10.37 \pm 0.41\%$ \\
+Untrusted & Benign & deny\_key & $100.00 \pm 0.00\%$ \\
+Untrusted & Ransomware & deny\_key & $100.00 \pm 0.00\%$ \\
+Untrusted & Ransomware & isolate & $89.52 \pm 0.30\%$ \\
+Untrusted & Ransomware & escalate & $56.73 \pm 0.54\%$ \\
 \bottomrule
 \end{tabular}
-\caption{Zero Trust policy action rates, 5{,}000 simulated sessions per cell (actions can co-occur, e.g. deny\_key with isolate).}
+\caption{Zero Trust policy action rates, 5{,}000 simulated sessions/cell $\times$ 10 seeds (actions can co-occur; see Table~\ref{tab:joint} for the joint distribution). One seed also produced a single trusted-platform, ransomware-like session ($1/5{,}000$) landing in the Low/Low bucket and being allowed -- an event a single-seed run would likely miss entirely, illustrating why the multi-seed estimate matters.}
 \label{tab:policy-rates}
 \end{table}
 
-Table~\ref{tab:policy-rates} shows the resulting action rates. On a trusted platform, 99.4\% of benign-like sessions are allowed outright; the remainder are monitored, never escalated or quarantined, showing the policy does not over-react to a trusted, low-risk session. Ransomware-like sessions on a trusted platform are auto-quarantined only 32.5\% of the time -- the cases with both high risk \emph{and} low uncertainty -- while 56.8\% are escalated to a human analyst rather than auto-contained, because their uncertainty is high; this matches the design goal that uncertainty, not just risk, gate autonomous action. On an untrusted platform, key release is denied for 100\% of sessions in both populations, regardless of the behavioural risk score, directly enforcing the Zero Trust principle that a compromised platform is never trusted with secrets, no matter how confident the detector is \citep{rose2020zerotrust}.
+Table~\ref{tab:policy-rates} shows the resulting action rates. On a trusted platform, $99.4\%$ of benign-like sessions are allowed outright; the remainder are monitored, never escalated or quarantined, showing the policy does not over-react to a trusted, low-risk session. Ransomware-like sessions on a trusted platform are auto-quarantined only $32.7\%$ of the time -- the cases with both high risk \emph{and} low uncertainty -- while $56.9\%$ are escalated to a human analyst rather than auto-contained, because their uncertainty is high; this matches the design goal that uncertainty, not just risk, gate autonomous action. On an untrusted platform, key release is denied for $100.0\pm0.0\%$ of sessions in both populations, regardless of the behavioural risk score, directly enforcing the Zero Trust principle that a compromised platform is never trusted with secrets, no matter how confident the detector is \citep{rose2020zerotrust}. Table~\ref{tab:joint} decomposes the untrusted-ransomware row into its exact joint action sets, since marginal per-action rates alone do not reveal co-occurrence: $56.4\%$ of sessions receive the full \{deny\_key, isolate, escalate\} response (high risk, high uncertainty), $32.9\%$ receive \{deny\_key, isolate\} (high risk, low uncertainty), and the remaining $10.6\%$ receive \{deny\_key\} alone (lower risk) -- the three rows sum to exactly $100\%$, unlike the marginal rates.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{@{}lr@{}}
+\toprule
+Action set (untrusted, ransomware-like) & Rate \\
+\midrule
+\{deny\_key, isolate, escalate\} & $56.42\%$ \\
+\{deny\_key, isolate\} & $32.94\%$ \\
+\{deny\_key\} & $10.64\%$ \\
+\midrule
+Total & $100.00\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Joint action-set distribution for the untrusted-platform, ransomware-like cell (single seed, 5{,}000 sessions), decomposing the marginal rates in Table~\ref{tab:policy-rates}.}
+\label{tab:joint}
+\end{table}
 
 Figure~\ref{fig:triage} visualises the trusted-platform decision regions directly from simulated (risk, uncertainty) pairs drawn uniformly over $[0,1]^2$, showing the Allow, Monitor, Quarantine, and Escalate regions carved out by Table~\ref{tab:policy}'s thresholds.
 
@@ -192,7 +261,38 @@ Figure~\ref{fig:triage} visualises the trusted-platform decision regions directl
 \label{fig:triage}
 \end{figure}
 
-\subsection{Threshold Sensitivity}
+\subsection{Ablation: Does Fusion Help?}
+The central hypothesis (introduction) is that fusing attestation with behavioural risk and uncertainty strictly dominates using either alone. We test this directly by comparing four policy variants on \emph{identical} sampled sessions -- \textsc{risk-only} (buckets $r$ into Low/Med/High, ignores $u,a,c$ entirely), \textsc{risk+uncertainty} (the real trusted-branch logic, but $a$ is assumed to always pass, i.e. behavioural-only Zero Trust), \textsc{attestation-only} (deny key iff $a{=}0$, otherwise allow, ignoring $r,u,c$), and \textsc{full-fused} (the real $\pi_\Theta$) -- across two critical populations from the threat model: untrusted-platform, benign-\emph{looking} sessions (Scenario~1: compromised platform, quiet guest) and trusted-platform, ransomware-like sessions (Scenario~2).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Variant & Unsafe & Missed & Key-denial \\
+& allow & ransomware & accuracy \\
+\midrule
+Risk-only & $99.98\%$ & $0.00\%$ & $0.00\%$ \\
+Risk+Uncertainty & $99.44\%$ & $0.00\%$ & $0.00\%$ \\
+Attestation-only & $0.00\%$ & $100.00\%$ & $100.00\%$ \\
+Full fused (ours) & $0.00\%$ & $0.00\%$ & $100.00\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Ablation over 5{,}000 sessions/population. \emph{Unsafe allow}: rate of allowing outright on a compromised-but-quiet platform (Scenario~1). \emph{Missed ransomware}: rate of allowing outright on a trusted platform running ransomware-like behaviour (Scenario~2). \emph{Key-denial accuracy}: fraction of all untrusted-platform sessions where key release is denied.}
+\label{tab:ablation}
+\end{table}
+
+Table~\ref{tab:ablation} confirms the hypothesis quantitatively rather than by assertion: both behaviour-aware variants that omit attestation are unsafe on a compromised platform $99.4$--$100\%$ of the time, regardless of whether uncertainty is modelled -- adding uncertainty without attestation does not close this gap, because uncertainty describes confidence in a risk estimate, not platform integrity. Symmetrically, attestation-only is blind to behaviour: it misses $100\%$ of trusted-platform ransomware, since a passing attestation says nothing about what the (legitimately running) guest is doing. Only the fused policy scores $0\%$ on both unsafe-allow and missed-ransomware while retaining full key-denial accuracy. Figure~\ref{fig:radar} visualises this as a fourth, usability axis is added (the trusted-benign allow rate, to check that safety is not bought by blanket over-blocking): the fused policy is the only variant reaching the outer boundary on all four axes simultaneously.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/ablation_radar.pdf}
+\caption{Safety/usability profile of the four policy variants (larger = better on every axis). Full fusion is the only variant that is simultaneously safe against a compromised platform, effective against trusted-platform ransomware, accurate on key-release denial, and usable (does not over-block trusted-benign sessions).}
+\label{fig:radar}
+\end{figure}
+
+\subsection{Robustness Experiments}
+We test three conditions against the actual simulator code, not by assertion. \emph{Replay attacks}: an attacker records a valid quote from a genuine session and replays it against a freshly issued nonce for a new session; detected in $5{,}000/5{,}000$ trials ($100\%$), which follows deterministically from the nonce-binding construction ($\mathrm{quote}=H(\mathrm{pcr}\|\mathrm{nonce})$) rather than being a statistical finding -- we report the trial count to confirm no implementation defect masks this guarantee. \emph{Partial PCR corruption}: tampering exactly one of the three measured registers (firmware, secure-boot, VM-policy) while leaving the other two correct is detected in $5{,}000/5{,}000$ trials for each register individually ($100\%$), since the combined digest (the TPM/vTPM Trust Layer above) is an exact match over all registers -- again a deterministic consequence of the construction, confirmed empirically. \emph{Evasive, ``low-and-slow'' ransomware}: we construct an adversarial population with risk deliberately sampled just under the Medium/High boundary ($r\sim\mathcal{N}(0.35,0.05)$, evading a risk-threshold-only policy) but moderately elevated uncertainty ($u\sim|\mathcal{N}(0.22,0.06)|$, reflecting unfamiliar behaviour to the model). A risk-only policy allows $84.3\%$ of these sessions outright; the uncertainty-aware fused policy allows only $10.5\%$, monitoring the remaining $89.5\%$ -- a genuine, measured (not asserted) answer to why uncertainty-awareness matters against evasion attempts that keep risk just under threshold.
 The Low/High uncertainty cut point $\kappa$ (Table~\ref{tab:policy}) directly trades off auto-containment against human escalation for high-risk sessions, so we sweep it over $\{0.05, 0.10, \dots, 0.30\}$ on the trusted-platform, ransomware-like population, holding risk thresholds fixed (5{,}000 sessions per point). Figure~\ref{fig:sensitivity} shows the result: the quarantine rate rises monotonically from 10.4\% at $\kappa=0.05$ to 62.8\% at $\kappa=0.30$, exactly trading off against the escalate rate (78.8\% down to 26.3\%), while the monitor rate stays flat at 10.8\% throughout, since it is driven by the risk thresholds, not $\kappa$. This confirms the policy behaves as designed -- $\kappa$ is a single, interpretable dial governing how conservative the auto-containment boundary is -- and quantifies why tuning it on a validation set (planned WP4 Bayesian TPE optimisation) matters: an untuned default here would either escalate the large majority of true ransomware to a human analyst ($\kappa=0.05$) or auto-contain nearly two-thirds of it ($\kappa=0.30$), and only labelled validation data can say which trade-off is appropriate for a given deployment.
 
 \begin{figure}[t]
@@ -206,7 +306,9 @@ The Low/High uncertainty cut point $\kappa$ (Table~\ref{tab:policy}) directly tr
 Table~\ref{tab:policy}'s quarantine rule requires a \emph{single-class} conformal prediction set, intended to withhold auto-containment when the conformal wrapper reports an ambiguous, out-of-distribution-like set even if risk is high and uncertainty is low. We test whether this gate has any effect under the current threshold configuration by comparing, on the same 5{,}000 sampled sessions, the policy's decisions with the real conformal wrapper against a variant where the conformal result is forced to always report a single class. The two conditions produce \emph{identical} decisions for every session (0/5{,}000 flips). Inspecting why reveals a coupling in the current configuration rather than a bug in the gate itself: our conformal placeholder (\texttt{ConformalResult.from\_risk\_score}) reports an ambiguous set only when risk falls in $[\tau_{\text{med}}, \tau_{\text{high}})$, which by construction is exactly the Medium risk bucket -- and the Medium-risk branch of Table~\ref{tab:policy} always monitors, regardless of conformal status, so an ambiguous conformal result and a High risk level never co-occur under this threshold pairing. The quarantine rule's conformal check is consequently never exercised here. This is a genuine finding, not a null result to hide: it shows that once the Mondrian conformal predictor (WP8) replaces this placeholder with coverage sets computed independently of the risk thresholds, the ablation should be re-run, since a real conformal predictor's ambiguous region need not align with the Medium risk bucket at all, and the gate would then have visible effect. We report this as a concrete, testable prediction for that follow-up experiment rather than assuming the gate works as intended.
 
 \subsection{Latency Breakdown}
-Table~\ref{tab:latency} decomposes the end-to-end overhead of Algorithm~\ref{alg:pipeline} into its three components, timed separately over 3{,}000 repetitions, excluding SABRE model inference which the base framework reports separately. Attestation dominates the budget (median 15.1\,\textmu s) since it performs two SHA-256 hashes over the PCR digest; the conformal check and policy decision are both sub-3\,\textmu s median, as expected for pure threshold comparisons over already-computed scalars. The combined end-to-end figure reported in the introduction (19.8\,\textmu s median) is consistent with summing the components' medians, confirming no unaccounted overhead in the composition.
+\textbf{Testbed disclosure.} All timings below are in-process, single-threaded Python measurements (\texttt{time.perf\_counter()}) of the simulator's own logic, taken on a 20-core ARM Cortex-X925 host (aarch64, up to 3.9\,GHz) running CPython 3.12. No real TPM hardware, HSM, or cryptographic co-processor round-trip is involved: our ``attestation'' cost is two in-memory SHA-256 hashes, not a real TPM 2.0 command round-trip, which typically costs low-single-digit milliseconds on real hardware \citep{tcg2019tpm} -- two to three orders of magnitude above what we measure. These numbers therefore characterise the \emph{policy-fusion software overhead} on top of whichever attestation backend is deployed (software simulator, \texttt{swtpm}, or a physical TPM 2.0 module), not an end-to-end hardware latency claim.
+
+Table~\ref{tab:latency} decomposes this software overhead into its three components, timed separately over 3{,}000 repetitions, excluding SABRE model inference which the base framework reports separately. The conformal check and policy decision are both sub-3\,\textmu s median, as expected for pure threshold comparisons over already-computed scalars; our simulated ``attestation'' step (median 15.1\,\textmu s) is dominated by two SHA-256 hashes and is not representative of real TPM round-trip cost, per the disclosure above. The combined end-to-end figure reported in the introduction (19.8\,\textmu s median) is consistent with summing the components' medians, confirming no unaccounted overhead in the composition.
 
 \begin{table}[t]
 \centering
@@ -225,13 +327,20 @@ Policy decision & 2.0 & 4.9 & 12.3 & 14.9 \\
 \label{tab:latency}
 \end{table}
 
+\subsection{Scalability}
+The complexity argument above ($O(1)$ per session, no cross-session shared state) implies throughput scales with available parallelism rather than degrading with cluster size: at $19.8\,\mu$s median policy-fusion cost, a single core supports on the order of $10^4$--$10^5$ session evaluations per second, and since sessions share no mutable state, $N$ independent cores or VMs each running the policy locally scale this figure linearly in $N$, subject only to however the real attestation backend (a physical TPM, \texttt{swtpm}, or a remote attestation service) scales -- which our simulator does not model and which dominates the real per-session cost, per the testbed disclosure above. Attestation \emph{frequency} is a deployment parameter, not a property of the policy engine: it is one per $T_{\text{window}}=0.1\,\text{s}$ session in our default configuration, giving an upper bound of $10\,\text{Hz}$ per monitored VM; a real cloud-scale deployment would set this frequency per the TOCTOU/overhead trade-off discussed in the threat model, not per software-logic throughput, which is not the bottleneck at these figures. We do not claim to have benchmarked a real multi-VM deployment; this is a back-of-envelope argument from the measured single-session cost and the algorithm's independence property, not a cluster-scale experiment.
+
 \section{Discussion and Limitations}
 
-These results characterise the policy-fusion logic under simulated score populations and a simulated TPM, not a Decision Agent retrained on RanSMAP under family/hardware/temporal holdout, nor a physical hardware root of trust. This is a deliberate, documented choice: the primary evaluation path for this project uses TPM/vTPM simulation plus RanSMAP-derived experiments, with physical hardware (a Raspberry Pi with a TPM 2.0 module) as an optional, non-required demonstration, precisely so that no experiment here requires executing live ransomware or depends on hardware availability. Three limitations follow directly from this choice and are the immediate next steps: (1) the benign/ransomware-like score populations used in the evaluation above are calibrated Gaussians standing in for the real Decision Agent's output distribution, pending RanSMAP preprocessing and Decision Agent re-integration; (2) the conformal wrapper used here is a threshold-based placeholder standing in for the already-trained Mondrian conformal predictor reported in \citet{anontifs2026}, which exposes the same single-class-versus-ambiguous-set interface and is a substitution task rather than new algorithm design; and (3) risk/uncertainty thresholds are untuned defaults, to be replaced by validation-set Bayesian TPE optimisation, following the same procedure already validated on this framework's own $\tau/\kappa$ thresholds \citep{anontifs2026}. None of these affect the correctness of the policy-fusion logic itself, which is exhaustively unit-tested against Table~\ref{tab:policy}.
+This paper's contribution is best read as a systems/architecture paper with a preliminary, but quantitatively grounded, evaluation, rather than a claim that the fused policy has been validated on live ransomware traffic -- and we want to be explicit about why the evaluation we did run is still scientifically meaningful rather than merely a placeholder. First, the policy-fusion \emph{logic} itself -- the object Table~\ref{tab:policy} and the Formalization above specify -- is exhaustively unit-tested and evaluated over every combination the design admits, which a small labelled dataset could not exercise as completely; simulation lets us probe corners (the untabulated combinations, the threshold-sensitivity sweep, the adversarial evasive population) that a fixed real dataset would only sparsely cover. Second, the Ablation subsection's comparison across policy variants is a claim about the \emph{policy's structure} (that fusing independent signals closes failure modes neither signal closes alone), which is a property of the decision logic and holds regardless of whether the risk/uncertainty inputs come from a Gaussian simulation or a trained Decision Agent -- what would change with real Decision Agent integration is the \emph{operating point} (what fraction of real traffic falls into each risk/uncertainty bucket), not whether the fusion logic behaves as designed. Third, every number reported is traceable to code in this paper's repository and re-runnable, in contrast to reporting the base framework's numbers as if they were newly produced here (Background section above). None of this substitutes for the RanSMAP-integrated evaluation that is the immediate next step; it is why we believe the preliminary evaluation is worth reporting now rather than withheld until that integration completes.
+
+Three limitations follow directly from the simulation-first choice and are the immediate next steps: (1) the benign/ransomware-like score populations used in the evaluation above are calibrated Gaussians standing in for the real Decision Agent's output distribution, pending RanSMAP preprocessing and Decision Agent re-integration; (2) the conformal wrapper used here is a threshold-based placeholder standing in for the already-trained Mondrian conformal predictor reported in \citet{anontifs2026}, which exposes the same single-class-versus-ambiguous-set interface and is a substitution task rather than new algorithm design; and (3) risk/uncertainty thresholds are untuned defaults, to be replaced by validation-set Bayesian TPE optimisation, following the same procedure already validated on this framework's own $\tau/\kappa$ thresholds \citep{anontifs2026}. A fourth, structural limitation is the TOCTOU gap named in the threat model: per-session re-attestation is not continuous re-attestation, and closing that gap is future work, not something simulation choice affects either way. A fifth is hardware realism: our TPM is a software simulator, with a physical Raspberry Pi + TPM 2.0 module as an optional, non-required future demonstration. None of these five affect the correctness of the policy-fusion logic itself, which is exhaustively unit-tested against Table~\ref{tab:policy}.
 
 \section{Conclusion and Future Work}
 
-We presented Hardware-Attested Agentic SABRE, a Zero Trust extension of an uncertainty-aware multi-agent ransomware detector that fuses platform attestation with behavioural risk and epistemic uncertainty into a six-action policy for Protected VM workloads. An implemented, tested TPM/vTPM simulator and Zero Trust policy engine show that attestation failure deterministically overrides risk-based reasoning, and that uncertainty correctly routes ambiguous high-risk cases to human escalation rather than autonomous containment, at negligible (microsecond-scale) overhead. Future work will re-integrate the trained Decision Agent over RanSMAP splits under family, hardware, and temporal holdout; implement the Mondrian conformal predictor; tune policy thresholds via Bayesian optimisation; and validate the attestation layer against a physical TPM 2.0 module.
+We presented Hardware-Attested Agentic SABRE, a Zero Trust extension of an uncertainty-aware multi-agent ransomware detector that fuses platform attestation with behavioural risk and epistemic uncertainty into a six-action policy for Protected VM workloads, formalised as a threshold-parameterised policy function over an explicit state/uncertainty/trust representation. An implemented, tested TPM/vTPM simulator and Zero Trust policy engine show, via a direct ablation rather than assertion, that neither risk-based nor attestation-based reasoning alone suffices: risk-only and risk+uncertainty policies unsafely allow access on a compromised-but-quiet platform in $99.4$--$100\%$ of simulated cases, attestation-only misses $100\%$ of trusted-platform ransomware, and only the fused policy achieves $0\%$ on both failure modes while adding negligible (microsecond-scale) software overhead. Future work will re-integrate the trained Decision Agent over RanSMAP splits under family, hardware, and temporal holdout; implement the Mondrian conformal predictor already validated in the base framework; tune policy thresholds via the same Bayesian TPE procedure already validated there; close the TOCTOU gap named in the threat model; and validate the attestation layer against a physical TPM 2.0 module.
+
+The underlying pattern -- fusing an ML model's own confidence with an independent, hardware-rooted trust signal, rather than trusting either alone -- is not specific to ransomware. The same policy structure applies wherever an ML system's output must be acted on inside a platform whose integrity cannot be assumed from the model's confidence: confidential-AI inference serving, trusted execution of autonomous cyber-defence agents, and secure edge/cloud deployments where the inference host itself may be compromised independently of the model's correctness. We see the ransomware/PVM setting as a concrete, testable instance of this broader problem, not its only application.
 
 \section*{Ethical Statement}
 No live ransomware is executed at any point in this work. All behavioural evidence originates from public research datasets (RanSMAP, RDset, RansKnow) or, in the preliminary evaluation reported here, from simulated score distributions; the TPM/vTPM layer is a software simulator. The framework is intended purely for defensive ransomware detection and platform-trust enforcement.

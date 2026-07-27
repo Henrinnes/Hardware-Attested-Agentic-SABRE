@@ -1,0 +1,9 @@
+experiment,condition,metric,value
+replay_attack,all,detection_rate,1.0
+partial_pcr_corruption,firmware,detection_rate,1.0
+partial_pcr_corruption,secure_boot,detection_rate,1.0
+partial_pcr_corruption,vm_policy,detection_rate,1.0
+evasive_population,risk_only,allow,0.843
+evasive_population,risk_only,monitor,0.157
+evasive_population,fused,allow,0.1046
+evasive_population,fused,monitor,0.8954

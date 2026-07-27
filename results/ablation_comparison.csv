@@ -1,0 +1,5 @@
+variant,unsafe_allow_rate,missed_ransomware_rate,key_release_denial_accuracy,trusted_benign_allow_rate
+risk_only,0.9998,0.0,0.0,1.0
+risk_uncertainty,0.9944,0.0,0.0,0.993
+attestation_only,0.0,1.0,1.0,1.0
+full_fused,0.0,0.0,1.0,0.993

@@ -1,0 +1,10 @@
+platform,population,action,mean_rate,std_rate,n_seeds
+trusted,benign,allow,0.994,0.0008438009243891797,10
+trusted,benign,monitor,0.006,0.0008438009243891594,10
+trusted,ransomware,quarantine,0.32702,0.006667803236449026,10
+trusted,ransomware,monitor,0.10371999999999999,0.00405285084847691,10
+trusted,ransomware,escalate,0.56924,0.00481979252665505,10
+trusted,ransomware,allow,0.0002,0.0,1
+untrusted,ransomware,deny_key,1.0,0.0,10
+untrusted,ransomware,isolate,0.8951800000000001,0.002997932620990661,10
+untrusted,ransomware,escalate,0.5673199999999999,0.005440735244431604,10
