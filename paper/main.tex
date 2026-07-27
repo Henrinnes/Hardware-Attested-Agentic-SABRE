@@ -142,6 +142,7 @@ $}
 \end{equation}
 
 \begin{algorithm}[t]
+\footnotesize
 \caption{Zero Trust Session Decision}
 \label{alg:pipeline}
 \begin{algorithmic}[1]
@@ -167,7 +168,7 @@ $}
 \end{equation}
 over a labelled validation distribution, with $c_{\text{FN}} \gg c_{\text{FP}} > c_{\text{esc}}$: a missed ransomware session costs more than unnecessary containment, which costs more than routine monitoring. This is the same threshold-optimisation problem already solved for the base framework's own $\tau,\kappa$ (escalation cut $58.3\%\to30.6\%$, \citet{anontifs2026}); we defer solving it for $\Theta$ only pending the labelled validation split not yet integrated into this pipeline (Background above).
 
-\textbf{Computational complexity.} Attestation and $\pi_\Theta$ are both $O(1)$ (fixed-size hashing; a bounded threshold sequence over the seven cases above), independent of window length or agent count, and no session reads another's state -- the property the scalability argument below relies on.
+\textbf{Computational complexity.} Attestation and $\pi_\Theta$ are both $O(1)$ (fixed-size hashing, a bounded case sequence), independent of window length or agent count, and no session reads another's state -- the property the scalability argument relies on.
 
 \section{Background: Prior Results}
 
@@ -250,15 +251,16 @@ Table~\ref{tab:ablation} confirms the hypothesis: both behaviour-aware variants 
 \subsection{Robustness and Sensitivity}
 
 \begin{algorithm}[t]
+\footnotesize
 \caption{Bayesian TPE Threshold Tuning}
 \label{alg:tpe}
 \begin{algorithmic}[1]
-\REQUIRE populations $\mathcal{B}$, $\mathcal{R}$; trials $N$; costs $(c_{\text{FN}},c_{\text{FP}},c_{\text{esc}},c_{\text{mon}})$; seed $s$
-\ENSURE tuned thresholds $\Theta^\star=(\tau_{\text{med}}^\star,\tau_{\text{high}}^\star,\kappa^\star)$
+\REQUIRE populations $\mathcal{B},\mathcal{R}$; trials $N$; costs $\mathbf{c}$; seed $s$
+\ENSURE tuned $\Theta^\star=(\tau_{\text{med}}^\star,\tau_{\text{high}}^\star,\kappa^\star)$
 \STATE Initialise TPE sampler with seed $s$
 \FOR{$t = 1,\dots,N$}
-\STATE Draw $\Theta_t$ from the TPE posterior over the search space
-\STATE Evaluate $\mathrm{cost}(\Theta_t)$ via Equation~\eqref{eq:objective} on $\mathcal{B},\mathcal{R}$
+\STATE Draw $\Theta_t$ from the TPE posterior
+\STATE Evaluate $\mathrm{cost}(\Theta_t)$ via Eq.~\eqref{eq:objective} on $\mathcal{B},\mathcal{R}$
 \STATE Update the TPE posterior with $(\Theta_t,\mathrm{cost}(\Theta_t))$
 \ENDFOR
 \RETURN $\Theta^\star \gets \arg\min_t \mathrm{cost}(\Theta_t)$
@@ -291,7 +293,7 @@ $O(1)$, no-shared-state sessions imply throughput scales with parallelism: at $1
 
 This paper is best read as a formalised, verified decision-making contribution with a preliminary, quantitatively grounded evaluation, not a claim of validation on live ransomware traffic, for three reasons: the policy-fusion \emph{logic} is exhaustively unit-tested over every combination the design admits; the Ablation's claim is about \emph{policy structure}, which holds regardless of whether risk/uncertainty come from simulation or a trained agent; and every number here is traceable to this repository and re-runnable, unlike the base framework's cited numbers.
 
-Five limitations remain despite the real-data check above: (1) that check uses only the Behavioural Agent, not the full cross-dataset Semantic+Knowledge fusion behind the base framework's headline numbers; (2) the conformal wrapper is a placeholder for the already-trained Mondrian predictor \citep{anontifs2026}; (3) TPE-tuned thresholds are only validated on separable simulated populations, not real traffic; (4) the TOCTOU gap is unresolved; (5) our TPM is a software simulator, a physical module being optional future work. None affect the policy-fusion logic's correctness, exhaustively unit-tested against every case of $\pi_\Theta$.
+Five limitations remain despite the real-data check above: (1) that check uses only the Behavioural Agent, not the full cross-dataset Semantic+Knowledge fusion; (2) the conformal wrapper is a placeholder for the already-trained Mondrian predictor \citep{anontifs2026}; (3) TPE-tuned thresholds are only validated on separable simulated populations; (4) the TOCTOU gap is unresolved; (5) our TPM is a software simulator. None affect the policy-fusion logic's correctness, exhaustively unit-tested against every case of $\pi_\Theta$.
 
 \section{Conclusion and Future Work}
 
