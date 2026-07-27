@@ -8,6 +8,8 @@
 \usepackage{caption} % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
 \frenchspacing  % DO NOT CHANGE THIS
 \usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algorithmic}
 \usepackage{amsmath}
 \usepackage{amssymb}
 
@@ -42,6 +44,24 @@ The main paper reports that Bayesian TPE tuning (Optuna, 200 trials, ten seeds) 
 \item Objective: the Formalization's deferred optimisation objective (Equation~4 in the main paper), $\mathrm{cost}=c_{\text{FN}}\cdot\text{miss\_rate}+c_{\text{FP}}\cdot\text{over\_contain\_rate}+c_{\text{esc}}\cdot\text{escalate\_rate}+c_{\text{mon}}\cdot\text{monitor\_rate}$, with $(c_{\text{FN}},c_{\text{FP}},c_{\text{esc}},c_{\text{mon}})=(10.0,3.0,1.0,0.3)$, evaluated over $N{=}2{,}000$ benign-like and $2{,}000$ ransomware-like sessions per seed.
 \item Selection criterion: \texttt{study.best\_params} (lowest-cost trial) per seed; the reported thresholds/cost are the mean$\pm$population std over the ten per-seed optima.
 \end{itemize}
+
+Algorithm~\ref{alg:tpe} gives the per-seed procedure (originally an in-paper algorithm block, moved here for space):
+
+\begin{algorithm}[h]
+\caption{Bayesian TPE Threshold Tuning}
+\label{alg:tpe}
+\begin{algorithmic}[1]
+\REQUIRE populations $\mathcal{B},\mathcal{R}$; trials $N$; costs $(c_{\text{FN}},c_{\text{FP}},c_{\text{esc}},c_{\text{mon}})$; seed $s$
+\ENSURE tuned thresholds $\Theta^\star=(\tau_{\text{med}}^\star,\tau_{\text{high}}^\star,\kappa^\star)$
+\STATE Initialise TPE sampler with seed $s$
+\FOR{$t = 1,\dots,N$}
+\STATE Draw $\Theta_t$ from the TPE posterior over the search space above
+\STATE Evaluate $\mathrm{cost}(\Theta_t)$ via the objective above on $\mathcal{B},\mathcal{R}$
+\STATE Update the TPE posterior with $(\Theta_t,\mathrm{cost}(\Theta_t))$
+\ENDFOR
+\RETURN $\Theta^\star \gets \arg\min_t \mathrm{cost}(\Theta_t)$
+\end{algorithmic}
+\end{algorithm}
 
 \section{S3. Extended Latency Percentiles}
 The main paper's Latency Breakdown reports median-only figures for space. Full percentiles over the same $3{,}000$ repetitions/component:

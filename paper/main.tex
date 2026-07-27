@@ -250,26 +250,9 @@ Table~\ref{tab:ablation} confirms the hypothesis: both behaviour-aware variants 
 
 \subsection{Robustness and Sensitivity}
 
-\begin{algorithm}[t]
-\footnotesize
-\caption{Bayesian TPE Threshold Tuning}
-\label{alg:tpe}
-\begin{algorithmic}[1]
-\REQUIRE populations $\mathcal{B},\mathcal{R}$; trials $N$; costs $\mathbf{c}$; seed $s$
-\ENSURE tuned $\Theta^\star=(\tau_{\text{med}}^\star,\tau_{\text{high}}^\star,\kappa^\star)$
-\STATE Initialise TPE sampler with seed $s$
-\FOR{$t = 1,\dots,N$}
-\STATE Draw $\Theta_t$ from the TPE posterior
-\STATE Evaluate $\mathrm{cost}(\Theta_t)$ via Eq.~\eqref{eq:objective} on $\mathcal{B},\mathcal{R}$
-\STATE Update the TPE posterior with $(\Theta_t,\mathrm{cost}(\Theta_t))$
-\ENDFOR
-\RETURN $\Theta^\star \gets \arg\min_t \mathrm{cost}(\Theta_t)$
-\end{algorithmic}
-\end{algorithm}
-
 We test three conditions over ten runs of $5{,}000$ trials each (mean$\pm$std). \emph{Replay}: a quote recorded from a genuine session, replayed against a fresh nonce, is detected $100{\pm}0\%$ of the time -- deterministic given nonce-binding ($\mathrm{quote}=H(\mathrm{pcr}\|\mathrm{nonce})$). \emph{Partial PCR corruption}: tampering one of three registers is detected $100{\pm}0\%$ of the time, since the combined digest is an exact match over all. \emph{Evasive, ``low-and-slow'' ransomware}: risk just under the Medium/High boundary ($r\sim\mathcal{N}(0.35,0.05)$) with moderate uncertainty ($u\sim|\mathcal{N}(0.22,0.06)|$) is allowed outright by a risk-only policy $84.27{\pm}0.11\%$ of the time, vs.\ $10.14{\pm}0.45\%$ under the fused policy -- why uncertainty-awareness matters against evasion.
 
-The uncertainty threshold $\kappa$ trades off auto-containment against escalation for high-risk sessions; sweeping it over $\{0.05,\dots,0.30\}$ shows quarantine rising from $10.4\%$ to $62.8\%$ as escalation falls from $78.8\%$ to $26.3\%$, so an untuned default either escalates most true ransomware to a human or auto-contains nearly two-thirds of it. Algorithm~\ref{alg:tpe} runs Bayesian TPE (Optuna, 200 trials, ten seeds; full search space in the technical supplement) to actually pick $\Theta$ -- minimising the Formalization's cost objective, with a monitor cost included so the optimiser cannot exploit that bucket for a hollow reduction -- converges to $(\tau_{\text{med}},\tau_{\text{high}},\kappa){=}(0.37{\pm}0.03,0.45{\pm}0.03,0.60{\pm}0.00)$ from $(0.4,0.7,0.15)$, a genuine $97.9\%$ cost reduction ($0.305{\pm}0.004\to0.006{\pm}0.001$) by widening $\kappa$ until escalation almost never fires, consistently across seeds. This is honest but limited: it works only because our populations are cleanly separable, so hedging via escalation has no simulated downside -- not evidence that wide uncertainty gating is safe on real traffic, where family-holdout AUROC is only $0.707$ \citep{anontifs2026}. We report, not adopt, these values: the untuned default's tighter $\kappa$ is plausibly \emph{safer} on real traffic, escalating borderline cases to a human rather than auto-containing them. Figure~\ref{fig:tpe} decomposes the weighted cost: the untuned default is dominated by escalation, which tuning nearly eliminates.
+The uncertainty threshold $\kappa$ trades off auto-containment against escalation for high-risk sessions; sweeping it over $\{0.05,\dots,0.30\}$ shows quarantine rising from $10.4\%$ to $62.8\%$ as escalation falls from $78.8\%$ to $26.3\%$, so an untuned default either escalates most true ransomware to a human or auto-contains nearly two-thirds of it. Running Bayesian TPE (Optuna, 200 trials, ten seeds; full procedure and search space in the technical supplement) to actually pick $\Theta$ -- minimising the Formalization's cost objective, with a monitor cost included so the optimiser cannot exploit that bucket for a hollow reduction -- converges to $(\tau_{\text{med}},\tau_{\text{high}},\kappa){=}(0.37{\pm}0.03,0.45{\pm}0.03,0.60{\pm}0.00)$ from $(0.4,0.7,0.15)$, a genuine $97.9\%$ cost reduction ($0.305{\pm}0.004\to0.006{\pm}0.001$) by widening $\kappa$ until escalation almost never fires, consistently across seeds. This is honest but limited: it works only because our populations are cleanly separable, so hedging via escalation has no simulated downside -- not evidence that wide uncertainty gating is safe on real traffic, where family-holdout AUROC is only $0.707$ \citep{anontifs2026}. We report, not adopt, these values: the untuned default's tighter $\kappa$ is plausibly \emph{safer} on real traffic, escalating borderline cases to a human rather than auto-containing them. Figure~\ref{fig:tpe} decomposes the weighted cost: the untuned default is dominated by escalation, which tuning nearly eliminates.
 
 \begin{figure}[t]
 \centering
