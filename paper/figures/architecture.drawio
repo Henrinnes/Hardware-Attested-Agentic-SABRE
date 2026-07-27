@@ -1,0 +1,33 @@
+<mxfile host="app.diagrams.net" agent="Hardware-Attested Agentic SABRE" version="24.0.0">
+  <diagram name="Architecture" id="architecture">
+    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="650" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="vm" value="Protected VM / Workload Boundary&#10;behavioural telemetry -&gt; SABRE agents -&gt; risk, uncertainty" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=13;align=center;" vertex="1" parent="1">
+          <mxGeometry x="120" y="40" width="560" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="tpm" value="TPM/vTPM Trust Layer&#10;PCR measure -&gt; nonce-bound quote -&gt; verify -&gt; key release" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8E8E8;strokeColor=#666666;fontSize=13;align=center;" vertex="1" parent="1">
+          <mxGeometry x="120" y="200" width="560" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="policy" value="Zero Trust Policy Engine&#10;attestation + risk + uncertainty + conformal set -&gt; action" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DADADA;strokeColor=#666666;fontSize=13;align=center;" vertex="1" parent="1">
+          <mxGeometry x="120" y="360" width="560" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" style="endArrow=block;html=1;" edge="1" parent="1" source="vm" target="tpm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="endArrow=block;html=1;" edge="1" parent="1" source="tpm" target="policy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="action" value="Allow / Monitor / Quarantine / Deny Key / Escalate / Isolate" style="text;html=1;align=center;fontStyle=2;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="120" y="460" width="560" height="30" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

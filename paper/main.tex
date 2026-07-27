@@ -1,0 +1,172 @@
+\documentclass[letterpaper]{article} % DO NOT CHANGE THIS
+\usepackage[submission]{aaai2027}  % DO NOT CHANGE THIS
+% The serif, sans-serif, and monospaced fonts are loaded automatically by
+% aaai2027.sty (newtxtext, helvet, courier). DO NOT add \usepackage{times},
+% \usepackage{helvet}, \usepackage{courier}, or any other font package.
+\usepackage[hyphens]{url}  % DO NOT CHANGE THIS
+\usepackage{graphicx} % DO NOT CHANGE THIS
+\urlstyle{rm} % DO NOT CHANGE THIS
+\def\UrlFont{\rm}  % DO NOT CHANGE THIS
+\usepackage{natbib}  % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
+\usepackage{caption} % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
+\frenchspacing  % DO NOT CHANGE THIS
+\usepackage{booktabs}
+
+\pdfinfo{
+/TemplateVersion (2027.1)
+}
+
+\setcounter{secnumdepth}{0}
+
+\title{Hardware-Attested Agentic SABRE: A Zero Trust Framework for Ransomware Detection in Protected Virtual Machines}
+\author{
+    Anonymous Submission
+}
+\affiliations{
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Ransomware detection in virtualised environments requires more than a binary malicious/benign verdict, because protected workloads face both behavioural uncertainty and platform-trust uncertainty. We propose Hardware-Attested Agentic SABRE, a Zero Trust extension of an uncertainty-aware multi-agent ransomware detection framework for Protected Virtual Machines. The framework combines runtime ransomware risk estimation and epistemic uncertainty from a multi-agent behavioural detector with a TPM/vTPM-style hardware attestation layer and a policy-enforcement layer. A Zero Trust policy engine fuses three signals -- platform attestation status, fused ransomware risk, and maximum model uncertainty -- into one of six actions: allow, monitor, quarantine, deny key release, escalate, or isolate. We implement and unit-test the attestation simulator and policy engine end to end, then evaluate the fused policy over simulated benign and ransomware-like score populations under trusted and compromised platform conditions. On a trusted platform, 99.4\% of benign sessions are allowed and 32.5\% of high-confidence ransomware sessions are auto-quarantined, while high-uncertainty cases are escalated rather than auto-contained; on an untrusted platform, key release is denied for 100\% of sessions regardless of risk. End-to-end policy latency has a median of 19.8 microseconds. We argue that fusing platform trust with behavioural risk and uncertainty closes a deployment-security gap left open by purely behavioural ransomware detectors.
+\end{abstract}
+
+\section{Introduction}
+
+Ransomware that targets virtualised infrastructure increasingly runs alongside, or inside, workloads that are themselves protected: Protected/Confidential Virtual Machines (PVMs) built on AMD SEV-SNP or Intel TDX deliberately reduce what a hypervisor -- and by extension a host-level security monitor -- is allowed to observe \citep{amd2020sevsnp,intel2022tdx}. This creates a tension that purely behavioural ransomware detectors do not address: a detector can be highly confident that a workload is benign, yet that confidence says nothing about whether the \emph{platform} underneath the workload has itself been tampered with. Conversely, a platform can pass every integrity check and still host a genuinely compromised guest. Ransomware defence for protected workloads therefore needs two independent trust signals fused together, not one signal treated as a proxy for the other.
+
+Prior work has shown that multi-agent, uncertainty-aware detectors can estimate both a ransomware risk score and an epistemic confidence in that score using Monte Carlo Dropout and triage policies over behavioural, semantic, and threat-intelligence evidence \citep{anon2026sabre}. That framework, however, has no notion of platform trust: its triage decisions (allow, escalate, auto-contain) are computed purely from model outputs. This paper extends it with a hardware-rooted Zero Trust layer that answers a question the base framework cannot: \emph{should this platform be trusted to hold the workload's secrets at all}, independent of how confident the ransomware detector is.
+
+Our contributions are:
+\begin{itemize}
+    \item A threat model and system model that connects behavioural ransomware risk with hardware platform trust specifically for the Protected VM deployment setting.
+    \item A TPM/vTPM attestation simulator implementing PCR measurement, nonce-bound quoting (replay-resistant), baseline verification, and key-release gating, designed to be swappable for \texttt{swtpm} or a physical TPM 2.0 module without changing any calling code.
+    \item A Zero Trust policy engine that fuses attestation status, fused ransomware risk, maximum epistemic uncertainty, and a conformal prediction set into one of six actions (allow, monitor, quarantine, deny key, escalate, isolate), specified as a complete decision table.
+    \item An implemented, unit-tested, end-to-end pipeline wiring the three layers together, together with a Monte Carlo evaluation of the fused policy across benign and ransomware-like score populations under trusted and compromised platform conditions, and a latency micro-benchmark of the attestation-plus-policy path.
+\end{itemize}
+
+We deliberately evaluate the trust and policy layers via simulation rather than physical hardware. As argued in prior Zero Trust and confidential-computing guidance \citep{rose2020zerotrust}, the security properties of an attestation protocol are a function of its verification logic, not of which chip executes it; a software TPM simulator that implements the same measure/quote/verify/release contract as a hardware TPM 2.0 module \citep{tcg2019tpm} lets us evaluate the policy fusion logic exhaustively and safely, deferring physical-hardware realism to future work.
+
+\section{Related Work}
+
+\textbf{Behavioural ransomware detection.} Storage- and memory-access-pattern datasets such as RanSMAP \citep{hirano2024ransmap} enable runtime, telemetry-based ransomware detectors that do not require static malware signatures. \citet{anon2026sabre} build on this line of work with a multi-agent architecture that fuses semantic, behavioural, and threat-intelligence evidence through a calibrated Decision Agent, and quantifies epistemic uncertainty via adaptive Monte Carlo Dropout \citep{gal2016dropout}, gating autonomous containment on both risk and confidence. We adopt this framework's score-pool contract (a fused risk probability and a maximum uncertainty) as the behavioural input to our Zero Trust layer, without modifying it.
+
+\textbf{Zero Trust architectures.} NIST SP 800-207 \citep{rose2020zerotrust} formalises Zero Trust as continuous, per-session evaluation of trust rather than perimeter-based access control: no request is trusted by default, regardless of network location. We instantiate this principle directly: every session is re-attested and re-scored, and a passing attestation on a previous session confers no trust on the current one.
+
+\textbf{Hardware attestation and protected VMs.} The TPM 2.0 specification \citep{tcg2019tpm} defines the measure/extend, quote, and key-sealing primitives our simulator models. AMD SEV-SNP \citep{amd2020sevsnp} and Intel TDX \citep{intel2022tdx} extend this trust model to whole-VM confidentiality and integrity, at the cost of reducing what a hypervisor-level monitor can observe about guest memory -- the same tension that motivates treating behavioural telemetry as in-boundary, trusted-exporter metadata rather than externally inspected raw memory.
+
+\textbf{Conformal prediction as a safety gate.} Conformal prediction \citep{vovk2005conformal} produces prediction sets with a distribution-free coverage guarantee rather than a single point estimate. We use a conformal result's single-class-versus-ambiguous distinction as an additional, independent gate on autonomous containment, alongside risk and uncertainty.
+
+No prior work we are aware of fuses behavioural ransomware risk, epistemic model uncertainty, hardware platform attestation, and conformal coverage into a single policy for ransomware response in protected virtualised workloads; this is the gap this paper addresses.
+
+\section{Threat Model and System Model}
+
+\textbf{Deployment setting.} A workload runs inside a Protected VM whose guest memory is intended to be opaque to a potentially compromised hypervisor or co-tenant, following the SEV-SNP/TDX model. A behavioural telemetry stream (storage and memory access pattern features) is exported from inside the trust boundary as metadata, not raw memory contents, and fed to the SABRE behavioural agent.
+
+\textbf{Attacker capabilities.} We assume an attacker who may (a) control the host firmware, hypervisor, or boot chain in an attempt to tamper with platform state before or during workload execution, (b) deploy ransomware inside the guest itself, or (c) attempt both simultaneously. The attacker cannot forge a valid TPM quote for PCR values it does not actually hold (standard TPM unforgeability assumption), and cannot replay an old quote against a fresh nonce.
+
+\textbf{Trusted components.} The TPM/vTPM root of trust, the verifier holding the trusted baseline, the nonce generator, and the key-release gate are trusted. The SABRE behavioural agent's weights and the Zero Trust policy thresholds are also trusted (an integrity-protected part of the platform configuration).
+
+\textbf{Untrusted / monitored components.} The guest OS, the workload process, and the raw behavioural telemetry channel are untrusted and are precisely what is being monitored.
+
+\textbf{Design goal.} The system must never release the workload's sensitive key material to a platform that fails attestation, no matter how confidently the behavioural detector reports the workload as benign; and it must never rely on attestation alone, since a platform that passes attestation can still host a genuinely compromised guest.
+
+\section{Proposed Framework}
+
+Figure~\ref{fig:architecture} shows the three layers of Hardware-Attested Agentic SABRE.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/architecture.png}
+\caption{Layered architecture: SABRE's score pool and the TPM/vTPM attestation result are independent inputs fused by the Zero Trust policy engine.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Behavioural Risk and Uncertainty}
+The unmodified SABRE behavioural pipeline consumes a runtime telemetry window and produces a fused ransomware probability and a maximum epistemic uncertainty across its expert agents, via an MC-Dropout score pool and a calibrated Decision Agent \citep{anon2026sabre,gal2016dropout}. Our layer treats this pair, (risk, uncertainty), as an opaque input contract; no part of the Zero Trust layer depends on how the score was produced.
+
+\subsection{TPM/vTPM Trust Layer}
+The trust layer models the security-relevant decision functions of a TPM 2.0 module \citep{tcg2019tpm} without claiming to be a full hardware implementation: (i) \emph{measurement} of firmware, secure-boot, and VM-policy state into a PCR vector; (ii) a \emph{trusted baseline}, the known-good PCR vector held by the verifier out of band; (iii) a nonce-bound \emph{quote}, $\mathrm{quote} = H(\mathrm{PCR} \,\|\, \mathrm{nonce})$, preventing replay of a stale quote against a fresh challenge; (iv) a \emph{verifier} that accepts only if the quote is valid for the presented nonce \emph{and} the measured PCR vector matches the trusted baseline; and (v) a \emph{key-release} gate that additionally requires the fused risk score to be below a threshold. This module has no dependency on the ML stack and can be swapped for \texttt{swtpm}/\texttt{tpm2-tools} or a physical Raspberry Pi + TPM 2.0 module as a drop-in replacement.
+
+\subsection{Zero Trust Policy Engine}
+The policy engine is a deterministic function of four signals -- attestation status, risk level, uncertainty level, and conformal result -- into a set of actions (Table~\ref{tab:policy}). Risk and uncertainty are bucketed into Low/Medium/High and Low/High respectively using configurable thresholds (to be tuned by validation-set Bayesian optimisation in future work); the conformal result distinguishes a single-class prediction (confident) from an ambiguous, two-class set (out-of-distribution or borderline).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Attest. & Risk & Uncert. & Conformal & Action \\
+\midrule
+Pass & Low & Low & Single benign & Allow \\
+Pass & Med. & Low/Med. & Any & Monitor \\
+Pass & High & Low & Single ransom. & Quarantine \\
+Pass & High & High & Ambiguous & Escalate \\
+Fail & Any & Any & Any & Deny key \\
+Fail & High & Low & Ransom. likely & Deny + isolate \\
+Fail & High & High & Ambig./OOD & Deny + isolate + escalate \\
+\bottomrule
+\end{tabular}
+\caption{Zero Trust policy decision table. Attestation failure overrides risk-based reasoning: key release is always denied.}
+\label{tab:policy}
+\end{table}
+
+The end-to-end pipeline executes, per session: (1) generate the current PCR vector; (2) verify it against the trusted baseline using a fresh nonce-bound quote; (3) run the (unmodified) SABRE behavioural pipeline to obtain risk and uncertainty; (4) apply the conformal wrapper; (5) execute the policy in Table~\ref{tab:policy} to obtain the final action set.
+
+\section{Experimental Design and Preliminary Evaluation}
+
+\textbf{Established baseline (prior work).} \citet{anon2026sabre} report, on independent held-out data, a semantic-agent AUROC of 1.000 (RDset PE-metadata embeddings, 138{,}047 samples), a behavioural-agent AUROC of 0.9994 (RanSMAP, 751{,}588 samples), a knowledge-agent AUROC of 0.9993 (RansKnow, 307 samples), and a balanced accuracy of 0.972 with zero false negatives for the Optuna-tuned three-agent triage policy on 4{,}000 samples. These figures characterise the behavioural risk/uncertainty signal our layer consumes; we do not repeat that evaluation here.
+
+\textbf{What we evaluate here.} The Zero Trust policy engine and TPM/vTPM simulator are new to this paper and are evaluated directly: 13 unit and integration tests verify the attestation simulator (pass/mismatch/replay/key-release) and every row of Table~\ref{tab:policy} in isolation and in the end-to-end pipeline. To characterise the fused policy's behaviour at scale before the Decision Agent is re-integrated on RanSMAP splits (ongoing work), we simulate 5{,}000 sessions per cell of a 2 (platform: trusted/untrusted) $\times$ 2 (population: benign-like/ransomware-like) design, sampling risk and uncertainty from Gaussian populations calibrated to the base framework's reported score distributions (benign-like: risk $\sim\mathcal{N}(0.10,0.08)$, uncertainty $\sim\mathcal{N}(0.05,0.04)$; ransomware-like: risk $\sim\mathcal{N}(0.85,0.12)$, uncertainty $\sim|\mathcal{N}(0.20,0.18)|$, clipped to $[0,1]$), standing in for real Decision-Agent output until dataset preprocessing (RanSMAP/RDset/RansKnow ingestion) completes.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Platform & Population & Action & Rate \\
+\midrule
+Trusted & Benign & allow & 99.44\% \\
+Trusted & Benign & monitor & 0.56\% \\
+Trusted & Ransomware & escalate & 56.78\% \\
+Trusted & Ransomware & quarantine & 32.46\% \\
+Trusted & Ransomware & monitor & 10.76\% \\
+Untrusted & Benign & deny\_key & 100.00\% \\
+Untrusted & Ransomware & deny\_key & 100.00\% \\
+Untrusted & Ransomware & isolate & 89.36\% \\
+Untrusted & Ransomware & escalate & 56.42\% \\
+\bottomrule
+\end{tabular}
+\caption{Zero Trust policy action rates, 5{,}000 simulated sessions per cell (actions can co-occur, e.g. deny\_key with isolate).}
+\label{tab:policy-rates}
+\end{table}
+
+Table~\ref{tab:policy-rates} shows the resulting action rates. On a trusted platform, 99.4\% of benign-like sessions are allowed outright; the remainder are monitored, never escalated or quarantined, showing the policy does not over-react to a trusted, low-risk session. Ransomware-like sessions on a trusted platform are auto-quarantined only 32.5\% of the time -- the cases with both high risk \emph{and} low uncertainty -- while 56.8\% are escalated to a human analyst rather than auto-contained, because their uncertainty is high; this matches the design goal that uncertainty, not just risk, gate autonomous action. On an untrusted platform, key release is denied for 100\% of sessions in both populations, regardless of the behavioural risk score, directly enforcing the Zero Trust principle that a compromised platform is never trusted with secrets, no matter how confident the detector is \citep{rose2020zerotrust}.
+
+Figure~\ref{fig:triage} visualises the trusted-platform decision regions directly from simulated (risk, uncertainty) pairs drawn uniformly over $[0,1]^2$, showing the Allow, Monitor, Quarantine, and Escalate regions carved out by Table~\ref{tab:policy}'s thresholds.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/triage_regions.pdf}
+\caption{Trusted-platform triage regions over the (risk, uncertainty) plane. High risk with low uncertainty is quarantined; high risk with high uncertainty is escalated instead of auto-contained.}
+\label{fig:triage}
+\end{figure}
+
+\textbf{Overhead.} Measuring 2{,}000 end-to-end sessions (attestation verification plus policy decision, excluding SABRE model inference, which is reported separately by the base framework), median latency is 19.8\,\textmu s, mean 20.0\,\textmu s, p95 20.4\,\textmu s, and p99 25.8\,\textmu s -- negligible relative to typical MC-Dropout inference latency, so the Zero Trust layer adds effectively no overhead to the existing detection pipeline.
+
+\section{Discussion and Limitations}
+
+These results characterise the policy-fusion logic under simulated score populations and a simulated TPM, not a Decision Agent retrained on RanSMAP under family/hardware/temporal holdout, nor a physical hardware root of trust. This is a deliberate, documented choice: the primary evaluation path for this project uses TPM/vTPM simulation plus RanSMAP-derived experiments, with physical hardware (a Raspberry Pi with a TPM 2.0 module) as an optional, non-required demonstration, precisely so that no experiment here requires executing live ransomware or depends on hardware availability. Three limitations follow directly from this choice and are the immediate next steps: (1) the benign/ransomware-like score populations used in Section~4 are calibrated Gaussians standing in for the real Decision Agent's output distribution, pending RanSMAP preprocessing and Decision Agent re-integration; (2) the conformal wrapper used here is a threshold-based placeholder for the Mondrian conformal predictor that the full pipeline specifies; and (3) risk/uncertainty thresholds are untuned defaults, to be replaced by validation-set Bayesian (TPE) optimisation. None of these affect the correctness of the policy-fusion logic itself, which is exhaustively unit-tested against Table~\ref{tab:policy}.
+
+\section{Conclusion and Future Work}
+
+We presented Hardware-Attested Agentic SABRE, a Zero Trust extension of an uncertainty-aware multi-agent ransomware detector that fuses platform attestation with behavioural risk and epistemic uncertainty into a six-action policy for Protected VM workloads. An implemented, tested TPM/vTPM simulator and Zero Trust policy engine show that attestation failure deterministically overrides risk-based reasoning, and that uncertainty correctly routes ambiguous high-risk cases to human escalation rather than autonomous containment, at negligible (microsecond-scale) overhead. Future work will re-integrate the trained Decision Agent over RanSMAP splits under family, hardware, and temporal holdout; implement the Mondrian conformal predictor; tune policy thresholds via Bayesian optimisation; and validate the attestation layer against a physical TPM 2.0 module.
+
+\section*{Ethical Statement}
+No live ransomware is executed at any point in this work. All behavioural evidence originates from public research datasets (RanSMAP, RDset, RansKnow) or, in the preliminary evaluation reported here, from simulated score distributions; the TPM/vTPM layer is a software simulator. The framework is intended purely for defensive ransomware detection and platform-trust enforcement.
+
+\bibliography{references}
+
+\end{document}

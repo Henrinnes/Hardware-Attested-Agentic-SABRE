@@ -49,6 +49,7 @@ End-to-end pipeline                                               [src/pipeline]
 | `report/` | Final write-up (Section 15 chapter structure). |
 | `docs/` | Source planning documents (PDF/DOCX). |
 | `tests/` | Unit and integration tests for `src/tpm`, `src/policy`, `src/pipeline`. |
+| `paper/` | AAAI-27 submission: `main.tex`, `references.bib`, `figures/`, and the official `aaai27_authorkit/` (style files + sample PDFs), synced to Overleaf via GitHub. |
 
 ## Status against the work packages (plan Section 8)
 
@@ -77,6 +78,28 @@ python3 -m venv .venv
 `pytest.ini` puts `src/` on the path, so `src/tpm`, `src/policy`,
 `src/pipeline`, and `src/agentic_sabre` import as top-level packages
 (e.g. `from tpm.simulator import TPMSimulator`).
+
+## AAAI-27 paper
+
+`paper/main.tex` is an anonymous AAAI-27 submission built on the official
+`AuthorKit27` (`aaai2027.sty`/`aaai2027.bst`, downloaded 2026-07-27). It reports:
+
+- The published SABRE baseline (semantic/behavioural/knowledge agent AUROC,
+  3-agent triage balanced accuracy), cited anonymously as prior work.
+- A new Monte Carlo evaluation of the Zero Trust policy engine across
+  simulated benign/ransomware-like score populations under trusted/untrusted
+  platform conditions (`src/pipeline/experiment_zero_trust_integration.py`,
+  results in `results/zero_trust_integration_results.csv`).
+- An end-to-end latency micro-benchmark (`results/latency_benchmark.csv`).
+- Two figures: the layered architecture (`paper/figures/architecture.png`,
+  source `architecture.drawio`) and the trusted-platform triage regions
+  (`paper/figures/triage_regions.pdf`, from `src/pipeline/plot_triage_regions.py`).
+
+This sandboxed environment has no `pdflatex` (only `tectonic`, which cannot
+satisfy `aaai2027.sty`'s hard pdfTeX-engine check) — compile in Overleaf
+after syncing from GitHub. Structural checks done locally: balanced
+braces/environments, every `\cite` key resolves in `references.bib`, both
+`\includegraphics` targets exist. AAAI-27 full-paper deadline: **2026-07-28**.
 
 ## Requirements
 

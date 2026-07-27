@@ -8,10 +8,23 @@ data/*
 !data/.gitkeep
 results/*
 !results/.gitkeep
+!results/*.csv
 figures/*
 !figures/.gitkeep
+!figures/*.pdf
+!figures/*.png
 checkpoints/
 *.pt
 *.ckpt
 
 .DS_Store
+
+# LaTeX build artefacts
+paper/**/*.aux
+paper/**/*.log
+paper/**/*.bbl
+paper/**/*.blg
+paper/**/*.out
+paper/**/*.fls
+paper/**/*.fdb_latexmk
+paper/**/*.synctex.gz

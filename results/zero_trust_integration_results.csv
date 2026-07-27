@@ -1,0 +1,10 @@
+platform,population,action,count,rate
+trusted,benign,allow,4972,0.9944
+trusted,benign,monitor,28,0.0056
+trusted,ransomware,escalate,2839,0.5678
+trusted,ransomware,monitor,538,0.1076
+trusted,ransomware,quarantine,1623,0.3246
+untrusted,benign,deny_key,5000,1.0
+untrusted,ransomware,deny_key,5000,1.0
+untrusted,ransomware,escalate,2821,0.5642
+untrusted,ransomware,isolate,4468,0.8936
