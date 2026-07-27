@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Large / regenerable artefacts
+data/*
+!data/.gitkeep
+results/*
+!results/.gitkeep
+figures/*
+!figures/.gitkeep
+checkpoints/
+*.pt
+*.ckpt
+
+.DS_Store

@@ -1,0 +1,11 @@
+# Default Zero Trust policy thresholds (src/policy/zero_trust.py:PolicyThresholds).
+#
+# These are untuned placeholders. WP4 / Experiment 5 (Bayesian TPE triage
+# optimisation) should replace them with thresholds tuned on a validation
+# split, following the budget-based approach already used in
+# src/agentic_sabre/Policies/thresholds.py (choose_tau_from_budget,
+# choose_kappa_from_uncert).
+
+risk_medium: 0.4
+risk_high: 0.7
+uncertainty_high: 0.15
