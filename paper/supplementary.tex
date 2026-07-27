@@ -39,7 +39,7 @@ The main paper reports that Bayesian TPE tuning (Optuna, 200 trials, ten seeds) 
 \item Sampler: \texttt{optuna.samplers.TPESampler(seed=seed)}, one independent study per seed $\in\{0,\dots,9\}$, each seeding both the (benign, ransomware) population draw and the TPE sampler itself.
 \item Search space: $\tau_{\text{med}}\sim U(0.05,0.6)$; $\tau_{\text{high}}\sim U(\tau_{\text{med}}+0.05,\,0.95)$ (constrained above $\tau_{\text{med}}$ by construction); $\kappa\sim U(0.02,0.6)$.
 \item Trials per seed: $200$, direction \texttt{minimize}.
-\item Objective: the Formalization's deferred optimisation objective (Equation~3 in the main paper), $\mathrm{cost}=c_{\text{FN}}\cdot\text{miss\_rate}+c_{\text{FP}}\cdot\text{over\_contain\_rate}+c_{\text{esc}}\cdot\text{escalate\_rate}+c_{\text{mon}}\cdot\text{monitor\_rate}$, with $(c_{\text{FN}},c_{\text{FP}},c_{\text{esc}},c_{\text{mon}})=(10.0,3.0,1.0,0.3)$, evaluated over $N{=}2{,}000$ benign-like and $2{,}000$ ransomware-like sessions per seed.
+\item Objective: the Formalization's deferred optimisation objective (Equation~4 in the main paper), $\mathrm{cost}=c_{\text{FN}}\cdot\text{miss\_rate}+c_{\text{FP}}\cdot\text{over\_contain\_rate}+c_{\text{esc}}\cdot\text{escalate\_rate}+c_{\text{mon}}\cdot\text{monitor\_rate}$, with $(c_{\text{FN}},c_{\text{FP}},c_{\text{esc}},c_{\text{mon}})=(10.0,3.0,1.0,0.3)$, evaluated over $N{=}2{,}000$ benign-like and $2{,}000$ ransomware-like sessions per seed.
 \item Selection criterion: \texttt{study.best\_params} (lowest-cost trial) per seed; the reported thresholds/cost are the mean$\pm$population std over the ten per-seed optima.
 \end{itemize}
 
