@@ -1,0 +1,8 @@
+condition,action,count,rate
+with_conformal,escalate,2848,0.5696
+with_conformal,monitor,542,0.1084
+with_conformal,quarantine,1610,0.322
+without_conformal,escalate,2848,0.5696
+without_conformal,monitor,542,0.1084
+without_conformal,quarantine,1610,0.322
+both,flip_rate,0,0.0

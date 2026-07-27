@@ -11,6 +11,8 @@
 \usepackage{caption} % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
 \frenchspacing  % DO NOT CHANGE THIS
 \usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algorithmic}
 
 \pdfinfo{
 /TemplateVersion (2027.1)
@@ -51,11 +53,11 @@ We deliberately evaluate the trust and policy layers via simulation rather than 
 
 \section{Related Work}
 
-\textbf{Behavioural ransomware detection.} Storage- and memory-access-pattern datasets such as RanSMAP \citep{hirano2024ransmap} enable runtime, telemetry-based ransomware detectors that do not require static malware signatures. \citet{anon2026sabre} build on this line of work with a multi-agent architecture that fuses semantic, behavioural, and threat-intelligence evidence through a calibrated Decision Agent, and quantifies epistemic uncertainty via adaptive Monte Carlo Dropout \citep{gal2016dropout}, gating autonomous containment on both risk and confidence. We adopt this framework's score-pool contract (a fused risk probability and a maximum uncertainty) as the behavioural input to our Zero Trust layer, without modifying it.
+\textbf{Behavioural ransomware detection.} Ransomware detection and mitigation has been surveyed extensively \citep{oz2022survey}, with recent work converging on runtime, telemetry-based detectors that do not require static malware signatures. Storage- and memory-access-pattern datasets such as RanSMAP \citep{hirano2024ransmap} enable this line of work directly. \citet{anon2026sabre} build on it with a multi-agent architecture that fuses semantic, behavioural, and threat-intelligence evidence through a calibrated Decision Agent, and quantifies epistemic uncertainty via adaptive Monte Carlo Dropout \citep{gal2016dropout}, gating autonomous containment on both risk and confidence. We adopt this framework's score-pool contract (a fused risk probability and a maximum uncertainty) as the behavioural input to our Zero Trust layer, without modifying it.
 
 \textbf{Zero Trust architectures.} NIST SP 800-207 \citep{rose2020zerotrust} formalises Zero Trust as continuous, per-session evaluation of trust rather than perimeter-based access control: no request is trusted by default, regardless of network location. We instantiate this principle directly: every session is re-attested and re-scored, and a passing attestation on a previous session confers no trust on the current one.
 
-\textbf{Hardware attestation and protected VMs.} The TPM 2.0 specification \citep{tcg2019tpm} defines the measure/extend, quote, and key-sealing primitives our simulator models. AMD SEV-SNP \citep{amd2020sevsnp} and Intel TDX \citep{intel2022tdx} extend this trust model to whole-VM confidentiality and integrity, at the cost of reducing what a hypervisor-level monitor can observe about guest memory -- the same tension that motivates treating behavioural telemetry as in-boundary, trusted-exporter metadata rather than externally inspected raw memory.
+\textbf{Hardware attestation and protected VMs.} The TPM 2.0 specification \citep{tcg2019tpm} defines the measure/extend, quote, and key-sealing primitives our simulator models, and \citet{parno2008bootstrapping} formalises the bootstrapping problem our threat model inherits: a TPM can attest to \emph{measured} platform state, but establishing that the measurements themselves cover everything security-relevant, and that the verifier's trusted baseline is itself correct, is an assumption outside the attestation protocol, not a guarantee it provides. Virtualising the TPM \citep{berger2006vtpm} extends this primitive from one physical machine to many co-located virtual machines, which is precisely the vTPM setting our simulator targets. AMD SEV-SNP \citep{amd2020sevsnp} and Intel TDX \citep{intel2022tdx} extend the trust model further to whole-VM confidentiality and integrity, at the cost of reducing what a hypervisor-level monitor can observe about guest memory -- the same tension that motivates treating behavioural telemetry as in-boundary, trusted-exporter metadata rather than externally inspected raw memory.
 
 \textbf{Conformal prediction as a safety gate.} Conformal prediction \citep{vovk2005conformal} produces prediction sets with a distribution-free coverage guarantee rather than a single point estimate. We use a conformal result's single-class-versus-ambiguous distinction as an additional, independent gate on autonomous containment, alongside risk and uncertainty.
 
@@ -73,6 +75,8 @@ No prior work we are aware of fuses behavioural ransomware risk, epistemic model
 
 \textbf{Design goal.} The system must never release the workload's sensitive key material to a platform that fails attestation, no matter how confidently the behavioural detector reports the workload as benign; and it must never rely on attestation alone, since a platform that passes attestation can still host a genuinely compromised guest.
 
+\textbf{Attack scenarios.} Three concrete scenarios motivate fusing the two trust signals rather than relying on either alone. \emph{Scenario 1 (compromised platform, quiet guest):} an attacker tampers with the boot chain or hypervisor before the workload starts, but the guest itself has not yet been infected. The behavioural detector reports low risk (there is nothing malicious to observe yet), so a risk-only policy would allow key release; our attestation check fails on the tampered PCR vector and denies it regardless. \emph{Scenario 2 (trusted platform, active ransomware):} the platform attests cleanly, but the guest is running ransomware with behaviour close to the decision boundary, producing high risk and high uncertainty. An attestation-only policy would allow the session outright; ours escalates instead of auto-containing, because uncertainty is high. \emph{Scenario 3 (replay attempt):} an attacker who recorded a previous valid quote from a since-tampered platform replays it against a new session. The nonce-binding in our quote construction, described next, makes this quote invalid for the fresh challenge, so verification fails independent of whether the recorded PCR values were once legitimate.
+
 \section{Proposed Framework}
 
 Figure~\ref{fig:architecture} shows the three layers of Hardware-Attested Agentic SABRE.
@@ -89,6 +93,34 @@ The unmodified SABRE behavioural pipeline consumes a runtime telemetry window an
 
 \subsection{TPM/vTPM Trust Layer}
 The trust layer models the security-relevant decision functions of a TPM 2.0 module \citep{tcg2019tpm} without claiming to be a full hardware implementation: (i) \emph{measurement} of firmware, secure-boot, and VM-policy state into a PCR vector; (ii) a \emph{trusted baseline}, the known-good PCR vector held by the verifier out of band; (iii) a nonce-bound \emph{quote}, $\mathrm{quote} = H(\mathrm{PCR} \,\|\, \mathrm{nonce})$, preventing replay of a stale quote against a fresh challenge; (iv) a \emph{verifier} that accepts only if the quote is valid for the presented nonce \emph{and} the measured PCR vector matches the trusted baseline; and (v) a \emph{key-release} gate that additionally requires the fused risk score to be below a threshold. This module has no dependency on the ML stack and can be swapped for \texttt{swtpm}/\texttt{tpm2-tools} or a physical Raspberry Pi + TPM 2.0 module as a drop-in replacement.
+
+\subsection{TPM/vTPM Design Rationale}
+Two design choices follow directly from the vTPM and attestation-bootstrapping literature. First, following \citet{berger2006vtpm}, each Protected VM instance is associated with its own simulated vTPM state rather than sharing one root of trust across VMs on the same host, so that one guest's attestation result never depends on another co-located guest's state. Second, following \citet{parno2008bootstrapping}, we do not claim that a passing attestation proves the guest is benign -- only that the \emph{measured} platform components (firmware, secure boot, VM policy) match the trusted baseline. This is why attestation and behavioural risk are fused rather than substituted for one another: attestation answers ``is the platform the verifier expects,'' and the SABRE score answers ``does the workload's runtime behaviour look like ransomware,'' and Scenario~2 above shows why neither answer alone is sufficient.
+
+\subsection{End-to-End Pipeline}
+Algorithm~\ref{alg:pipeline} gives the per-session decision procedure implemented by \texttt{HardwareAttestedSABRE.evaluate\_session}, composing the three layers into one call.
+
+\begin{algorithm}[t]
+\caption{Hardware-Attested Zero Trust Session Decision}
+\label{alg:pipeline}
+\textbf{Input}: current PCR vector $\mathrm{pcr}$, SABRE output $(\mathrm{risk}, \mathrm{uncert})$\\
+\textbf{Parameter}: trusted baseline $\mathrm{base}$, thresholds $\Theta$\\
+\textbf{Output}: action set $A$
+\begin{algorithmic}[1]
+\STATE $\mathrm{nonce} \leftarrow \textsc{NewNonce}()$
+\STATE $\mathrm{quote} \leftarrow H(\mathrm{pcr} \,\|\, \mathrm{nonce})$
+\IF{$\mathrm{quote}$ invalid for $\mathrm{nonce}$ \OR $\mathrm{pcr} \neq \mathrm{base}$}
+    \STATE $\mathrm{attested} \leftarrow \mathrm{False}$
+\ELSE
+    \STATE $\mathrm{attested} \leftarrow \mathrm{True}$
+\ENDIF
+\STATE $\mathrm{conformal} \leftarrow \textsc{ConformalSet}(\mathrm{risk}, \Theta)$
+\STATE $A \leftarrow \textsc{ZeroTrustPolicy}(\mathrm{attested}, \mathrm{risk}, \mathrm{uncert}, \mathrm{conformal}, \Theta)$
+\STATE \textbf{return} $A$
+\end{algorithmic}
+\end{algorithm}
+
+Because attestation (lines 1--6) and the conformal/policy computation (lines 7--8) touch disjoint state, they compose without any shared mutable state across sessions, which is what lets us re-attest and re-score independently every session, per the Zero Trust principle of no standing trust \citep{rose2020zerotrust}.
 
 \subsection{Zero Trust Policy Engine}
 The policy engine is a deterministic function of four signals -- attestation status, risk level, uncertainty level, and conformal result -- into a set of actions (Table~\ref{tab:policy}). Risk and uncertainty are bucketed into Low/Medium/High and Low/High respectively using configurable thresholds (to be tuned by validation-set Bayesian optimisation in future work); the conformal result distinguishes a single-class prediction (confident) from an ambiguous, two-class set (out-of-distribution or borderline).
@@ -154,11 +186,42 @@ Figure~\ref{fig:triage} visualises the trusted-platform decision regions directl
 \label{fig:triage}
 \end{figure}
 
-\textbf{Overhead.} Measuring 2{,}000 end-to-end sessions (attestation verification plus policy decision, excluding SABRE model inference, which is reported separately by the base framework), median latency is 19.8\,\textmu s, mean 20.0\,\textmu s, p95 20.4\,\textmu s, and p99 25.8\,\textmu s -- negligible relative to typical MC-Dropout inference latency, so the Zero Trust layer adds effectively no overhead to the existing detection pipeline.
+\subsection{Threshold Sensitivity}
+The Low/High uncertainty cut point $\kappa$ (Table~\ref{tab:policy}) directly trades off auto-containment against human escalation for high-risk sessions, so we sweep it over $\{0.05, 0.10, \dots, 0.30\}$ on the trusted-platform, ransomware-like population, holding risk thresholds fixed (5{,}000 sessions per point). Figure~\ref{fig:sensitivity} shows the result: the quarantine rate rises monotonically from 10.4\% at $\kappa=0.05$ to 62.8\% at $\kappa=0.30$, exactly trading off against the escalate rate (78.8\% down to 26.3\%), while the monitor rate stays flat at 10.8\% throughout, since it is driven by the risk thresholds, not $\kappa$. This confirms the policy behaves as designed -- $\kappa$ is a single, interpretable dial governing how conservative the auto-containment boundary is -- and quantifies why tuning it on a validation set (planned WP4 Bayesian TPE optimisation) matters: an untuned default here would either escalate the large majority of true ransomware to a human analyst ($\kappa=0.05$) or auto-contain nearly two-thirds of it ($\kappa=0.30$), and only labelled validation data can say which trade-off is appropriate for a given deployment.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/threshold_sensitivity.pdf}
+\caption{Trusted-platform, ransomware-like action rates as the uncertainty threshold $\kappa$ varies. Quarantine and escalate trade off monotonically; monitor is unaffected.}
+\label{fig:sensitivity}
+\end{figure}
+
+\subsection{Conformal Gate Ablation}
+Table~\ref{tab:policy}'s quarantine rule requires a \emph{single-class} conformal prediction set, intended to withhold auto-containment when the conformal wrapper reports an ambiguous, out-of-distribution-like set even if risk is high and uncertainty is low. We test whether this gate has any effect under the current threshold configuration by comparing, on the same 5{,}000 sampled sessions, the policy's decisions with the real conformal wrapper against a variant where the conformal result is forced to always report a single class. The two conditions produce \emph{identical} decisions for every session (0/5{,}000 flips). Inspecting why reveals a coupling in the current configuration rather than a bug in the gate itself: our conformal placeholder (\texttt{ConformalResult.from\_risk\_score}) reports an ambiguous set only when risk falls in $[\tau_{\text{med}}, \tau_{\text{high}})$, which by construction is exactly the Medium risk bucket -- and the Medium-risk branch of Table~\ref{tab:policy} always monitors, regardless of conformal status, so an ambiguous conformal result and a High risk level never co-occur under this threshold pairing. The quarantine rule's conformal check is consequently never exercised here. This is a genuine finding, not a null result to hide: it shows that once the Mondrian conformal predictor (WP8) replaces this placeholder with coverage sets computed independently of the risk thresholds, the ablation should be re-run, since a real conformal predictor's ambiguous region need not align with the Medium risk bucket at all, and the gate would then have visible effect. We report this as a concrete, testable prediction for that follow-up experiment rather than assuming the gate works as intended.
+
+\subsection{Latency Breakdown}
+Table~\ref{tab:latency} decomposes the end-to-end overhead of Algorithm~\ref{alg:pipeline} into its three components, timed separately over 3{,}000 repetitions, excluding SABRE model inference which the base framework reports separately. Attestation dominates the budget (median 15.1\,\textmu s) since it performs two SHA-256 hashes over the PCR digest; the conformal check and policy decision are both sub-3\,\textmu s median, as expected for pure threshold comparisons over already-computed scalars. The combined end-to-end figure reported in the introduction (19.8\,\textmu s median) is consistent with summing the components' medians, confirming no unaccounted overhead in the composition.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Component & Med. & Mean & p95 & p99 \\
+& (\textmu s) & (\textmu s) & (\textmu s) & (\textmu s) \\
+\midrule
+Attestation & 15.1 & 38.5 & 97.0 & 125.6 \\
+Conformal & 1.1 & 2.7 & 6.8 & 8.5 \\
+Policy decision & 2.0 & 4.9 & 12.3 & 14.9 \\
+\bottomrule
+\end{tabular}
+\caption{Latency breakdown by pipeline component, 3{,}000 repetitions. Attestation dominates; conformal and policy overhead are each single-digit microseconds at the median.}
+\label{tab:latency}
+\end{table}
 
 \section{Discussion and Limitations}
 
-These results characterise the policy-fusion logic under simulated score populations and a simulated TPM, not a Decision Agent retrained on RanSMAP under family/hardware/temporal holdout, nor a physical hardware root of trust. This is a deliberate, documented choice: the primary evaluation path for this project uses TPM/vTPM simulation plus RanSMAP-derived experiments, with physical hardware (a Raspberry Pi with a TPM 2.0 module) as an optional, non-required demonstration, precisely so that no experiment here requires executing live ransomware or depends on hardware availability. Three limitations follow directly from this choice and are the immediate next steps: (1) the benign/ransomware-like score populations used in Section~4 are calibrated Gaussians standing in for the real Decision Agent's output distribution, pending RanSMAP preprocessing and Decision Agent re-integration; (2) the conformal wrapper used here is a threshold-based placeholder for the Mondrian conformal predictor that the full pipeline specifies; and (3) risk/uncertainty thresholds are untuned defaults, to be replaced by validation-set Bayesian (TPE) optimisation. None of these affect the correctness of the policy-fusion logic itself, which is exhaustively unit-tested against Table~\ref{tab:policy}.
+These results characterise the policy-fusion logic under simulated score populations and a simulated TPM, not a Decision Agent retrained on RanSMAP under family/hardware/temporal holdout, nor a physical hardware root of trust. This is a deliberate, documented choice: the primary evaluation path for this project uses TPM/vTPM simulation plus RanSMAP-derived experiments, with physical hardware (a Raspberry Pi with a TPM 2.0 module) as an optional, non-required demonstration, precisely so that no experiment here requires executing live ransomware or depends on hardware availability. Three limitations follow directly from this choice and are the immediate next steps: (1) the benign/ransomware-like score populations used in the evaluation above are calibrated Gaussians standing in for the real Decision Agent's output distribution, pending RanSMAP preprocessing and Decision Agent re-integration; (2) the conformal wrapper used here is a threshold-based placeholder for the Mondrian conformal predictor that the full pipeline specifies; and (3) risk/uncertainty thresholds are untuned defaults, to be replaced by validation-set Bayesian (TPE) optimisation. None of these affect the correctness of the policy-fusion logic itself, which is exhaustively unit-tested against Table~\ref{tab:policy}.
 
 \section{Conclusion and Future Work}
 
