@@ -23,7 +23,7 @@
 
 \setcounter{secnumdepth}{0}
 
-\title{A Hardware-Attested Zero Trust Framework for Ransomware Detection in Protected Virtual Machines}
+\title{Hardware-Rooted Zero Trust Framework for Ransomware Detection in Protected Virtual Machines}
 \author{
     Anonymous Submission
 }
@@ -35,7 +35,7 @@
 \maketitle
 
 \begin{abstract}
-Ransomware detection in virtualised environments requires more than a binary malicious/benign verdict, because protected workloads face both behavioural uncertainty and platform-trust uncertainty. We propose Hardware-Attested Agentic SABRE, a Zero Trust extension of an uncertainty-aware multi-agent ransomware detection framework for Protected Virtual Machines, formalised as a threshold-parameterised policy function over an explicit state, uncertainty, and trust representation. We implement and unit-test the attestation simulator and policy engine end to end, and, under simulated score populations calibrated to a published base framework's reported distributions, show quantitatively that neither signal alone suffices: an attestation-only policy misses $100\%$ of trusted-platform ransomware-like sessions, risk-based policies without attestation incorrectly allow access on a compromised-but-quiet platform in $99.4$--$100\%$ of cases, whereas the fused policy achieves $0\%$ on both failure modes. On a trusted platform, $99.4\pm0.1\%$ of benign sessions are allowed and $32.5\pm0.7\%$ of high-confidence ransomware sessions are auto-quarantined, with high-uncertainty cases escalated rather than auto-contained; on an untrusted platform, key release is denied in $100\%$ of sessions regardless of risk. Replay attacks and platform tampering are detected in $100\%$ of trials, and Bayesian TPE threshold tuning cuts a formalised cost objective by $98\%$ on our simulated populations, with an honest caveat about what that result does and does not show. End-to-end policy latency has a median of $19.7\,\mu$s (pure-software timing, excluding TPM hardware round-trip). Fusing platform trust with behavioural risk and uncertainty closes a deployment-security gap left open by purely behavioural ransomware detectors, and that gap is measurable, not merely conceptual.
+Ransomware detection in virtualised environments requires more than a binary malicious/benign verdict, because protected workloads face both behavioural uncertainty and platform-trust uncertainty. We propose a Hardware-Rooted Zero Trust framework that extends an uncertainty-aware multi-agent ransomware detection framework for Protected Virtual Machines, formalised as a threshold-parameterised policy function over an explicit state, uncertainty, and trust representation. We implement and unit-test the attestation simulator and policy engine end to end, and, under simulated score populations calibrated to a published base framework's reported distributions, show quantitatively that neither signal alone suffices: an attestation-only policy misses $100\%$ of trusted-platform ransomware-like sessions, risk-based policies without attestation incorrectly allow access on a compromised-but-quiet platform in $99.4$--$100\%$ of cases, whereas the fused policy achieves $0\%$ on both failure modes. On a trusted platform, $99.4\pm0.1\%$ of benign sessions are allowed and $32.5\pm0.7\%$ of high-confidence ransomware sessions are auto-quarantined, with high-uncertainty cases escalated rather than auto-contained; on an untrusted platform, key release is denied in $100\%$ of sessions regardless of risk. Replay attacks and platform tampering are detected in $100\%$ of trials, and Bayesian TPE threshold tuning cuts a formalised cost objective by $98\%$ on our simulated populations, with an honest caveat about what that result does and does not show. End-to-end policy latency has a median of $19.7\,\mu$s (pure-software timing, excluding TPM hardware round-trip). Fusing platform trust with behavioural risk and uncertainty closes a deployment-security gap left open by purely behavioural ransomware detectors, and that gap is measurable, not merely conceptual.
 \end{abstract}
 
 \section{Introduction}
@@ -83,7 +83,7 @@ No prior work we are aware of fuses behavioural risk, epistemic uncertainty, har
 
 \section{Proposed Framework}
 
-Figure~\ref{fig:architecture} shows the three layers of Hardware-Attested Agentic SABRE.
+Figure~\ref{fig:architecture} shows the three layers of the proposed framework.
 
 \begin{figure}[t]
 \centering
@@ -246,7 +246,7 @@ Five limitations follow from the simulation-first choice: (1) the score populati
 
 \section{Conclusion and Future Work}
 
-We presented Hardware-Attested Agentic SABRE, a Zero Trust extension of an uncertainty-aware multi-agent ransomware detection framework, formalised as a threshold-parameterised policy function over an explicit state/uncertainty/trust representation. Via direct ablation rather than assertion: risk-only and risk+uncertainty policies unsafely allow access on a compromised-but-quiet platform in $99.4$--$100\%$ of simulated cases, attestation-only misses $100\%$ of trusted-platform ransomware, and only the fused policy achieves $0\%$ on both failure modes at negligible software overhead. Future work: re-integrate the trained Decision Agent over real RanSMAP splits (including running our TPE procedure on that harder, non-separable data, not just the simulated populations here); implement the Mondrian conformal predictor already validated in the base framework; close the named TOCTOU gap; and validate against a physical TPM 2.0 module.
+We presented a Hardware-Rooted Zero Trust framework extending an uncertainty-aware multi-agent ransomware detection framework, formalised as a threshold-parameterised policy function over an explicit state/uncertainty/trust representation. Via direct ablation rather than assertion: risk-only and risk+uncertainty policies unsafely allow access on a compromised-but-quiet platform in $99.4$--$100\%$ of simulated cases, attestation-only misses $100\%$ of trusted-platform ransomware, and only the fused policy achieves $0\%$ on both failure modes at negligible software overhead. Future work: re-integrate the trained Decision Agent over real RanSMAP splits (including running our TPE procedure on that harder, non-separable data, not just the simulated populations here); implement the Mondrian conformal predictor already validated in the base framework; close the named TOCTOU gap; and validate against a physical TPM 2.0 module.
 
 The underlying pattern -- fusing an ML model's own confidence with an independent, hardware-rooted trust signal -- is not specific to ransomware; it applies wherever an ML system's output must be acted on inside a platform whose integrity cannot be assumed from the model's confidence, including confidential-AI inference and autonomous cyber-defence agents. We see the ransomware/PVM setting as one concrete, testable instance of this broader problem.
 
