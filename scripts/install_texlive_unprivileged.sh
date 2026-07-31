@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Install a minimal but complete LaTeX toolchain (pdflatex + bibtex) into a
+# user-writable prefix with no root/sudo access required -- same technique
+# as install_swtpm_unprivileged.sh: apt-get download + dpkg-deb -x need no
+# root, but skip Debian's postinst/tex-common maintainer scripts, which
+# normally build the format files (.fmt), the kpathsea filename database
+# (ls-R), and the fmtutil.cnf aggregation. This script redoes those three
+# steps manually.
+#
+# Usage:
+#   ./scripts/install_texlive_unprivileged.sh [PREFIX]
+# Then, in any shell that needs it:
+#   source <(./scripts/install_texlive_unprivileged.sh --env [PREFIX])
+set -euo pipefail
+
+DEFAULT_PREFIX="$HOME/.local/texlive-prefix"
+
+if [[ "${1:-}" == "--env" ]]; then
+  PREFIX="${2:-$DEFAULT_PREFIX}"
+  cat <<EOF
+export PATH="$PREFIX/usr/bin:\$PATH"
+export TEXMFCNF="$PREFIX/usr/share/texmf/web2c"
+export TEXMFROOT="$PREFIX/usr/share/texlive"
+export TEXMFDIST="$PREFIX/usr/share/texlive/texmf-dist"
+export TEXMFVAR="$PREFIX/texmf-var"
+export TEXMFSYSVAR="$PREFIX/texmf-var"
+export PERL5LIB="$PREFIX/usr/share/texlive/tlpkg:$PREFIX/usr/share/texlive/texmf-dist/scripts/texlive"
+export PDFLATEX_FMT="$PREFIX/texmf-var/web2c/pdftex/pdflatex.fmt"
+EOF
+  exit 0
+fi
+
+PREFIX="${1:-$DEFAULT_PREFIX}"
+PACKAGES=(
+  fonts-lmodern libapache-pom-java libcommons-parent-java libcommons-logging-java
+  libpotrace0 libptexenc1 libteckit0 libtexlua53-5 libzzip-0-13t64 tex-common
+  preview-latex-style t1utils texlive-binaries texlive-base
+  texlive-fonts-recommended texlive-latex-base libfontbox-java libpdfbox-java
+  texlive-latex-recommended texlive-pictures texlive-latex-extra
+)
+
+WORKDIR="$(mktemp -d)"
+trap 'rm -rf "$WORKDIR"' EXIT
+cd "$WORKDIR"
+
+echo "Downloading ${#PACKAGES[@]} packages (no root required for apt-get download) ..."
+apt-get download "${PACKAGES[@]}"
+
+mkdir -p "$PREFIX"
+for deb in *.deb; do
+  echo "Extracting $deb ..."
+  dpkg-deb -x "$deb" "$PREFIX"
+done
+
+echo "Removing broken symlinks that normally point at Debian-maintainer-script"
+echo "output we skipped (/var/lib/texmf/...) ..."
+find "$PREFIX" -xtype l -delete
+
+echo "Building the kpathsea filename database (mktexlsr) ..."
+eval "$("$0" --env "$PREFIX")"
+perl "$PREFIX/usr/share/texlive/texmf-dist/scripts/texlive/mktexlsr.pl" \
+  "$PREFIX/usr/share/texlive/texmf-dist"
+
+echo "Aggregating fmtutil.cnf fragments (normally done by tex-common's postinst) ..."
+mkdir -p "$PREFIX/my-config"
+cat "$PREFIX"/var/lib/tex-common/fmtutil-cnf/texlive/*.cnf > "$PREFIX/my-config/fmtutil.cnf"
+
+echo "Building the pdflatex format file ..."
+mkdir -p "$PREFIX/texmf-var/web2c"
+perl "$PREFIX/usr/share/texlive/texmf-dist/scripts/texlive/fmtutil.pl" -sys \
+  --cnffile "$PREFIX/my-config/fmtutil.cnf" \
+  --fmtdir "$PREFIX/texmf-var/web2c" \
+  --byfmt pdflatex
+
+echo "Done. Verify with:"
+echo "  eval \"\$($0 --env $PREFIX)\""
+echo "  pdflatex -interaction=nonstopmode -fmt=\$PDFLATEX_FMT yourfile.tex"
+echo "  bibtex.original yourfile   # for the bibliography pass"

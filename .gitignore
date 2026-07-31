@@ -28,3 +28,13 @@ paper/**/*.out
 paper/**/*.fls
 paper/**/*.fdb_latexmk
 paper/**/*.synctex.gz
+paper_usenix/**/*.aux
+paper_usenix/**/*.log
+paper_usenix/**/*.bbl
+paper_usenix/**/*.blg
+paper_usenix/**/*.out
+paper_usenix/**/*.fls
+paper_usenix/**/*.fdb_latexmk
+paper_usenix/**/*.synctex.gz
+paper_usenix/**/missfont.log
+paper_usenix/**/*.pdf
