@@ -285,6 +285,20 @@ is independently re-attested and re-scored -- no standing trust carries
 over from a previous session's outcome. A conformal predictor
 (\S\ref{sec:conformal-eval}) contributes a third, independent gate: a
 prediction set $c\in\{\{B\},\{R\},\{B,R\}\}$ over Benign/Ransomware.
+Figure~\ref{fig:architecture} lays out all three paths and where each of
+$r,u,a,c$ is produced.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{figures/architecture.pdf}
+\caption{Three independently-computed signals -- behavioural fusion
+$(r,u)$, conformal calibration $c$ on the same score, and hardware
+attestation $a$ on disjoint state -- converge only at the policy engine.
+The conformal gate shares its input score with the behavioural path but
+contributes a separately-calibrated guarantee, not independent evidence;
+only the attestation path is computed on genuinely disjoint state.}
+\label{fig:architecture}
+\end{figure*}
 
 \subsection{Policy Function as a Security Invariant}
 We state the policy as a deterministic, cost-sensitive threshold rule
@@ -558,7 +572,19 @@ policy's own escalate rate is credited rather than counted as a miss for
 both its default and tuned points. The result does \emph{not} favour us:
 logistic regression reaches cost $1.44$, the decision tree $1.46$, while
 our policy reaches $3.50$ (default) and $3.44$ (tuned) -- the gap narrows
-only slightly and does not reverse.
+only slightly and does not reverse. Figure~\ref{fig:baseline-costs} plots
+both framings side by side: the escalate credit moves every method's cost
+down, but the ranking is unchanged.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/baseline_costs.pdf}
+\caption{Weighted cost per method under the binary contain/allow framing
+(solid) and the fair, escalate-crediting 3-way framing (hatched). Both
+baselines improve under the fair framing, but so does our policy at both
+operating points -- the gap narrows, it does not close.}
+\label{fig:baseline-costs}
+\end{figure}
 
 We investigated why rather than stop at the number. Our policy's
 \textsc{Escalate} branch requires \emph{both} high risk \emph{and} high

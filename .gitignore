@@ -38,3 +38,4 @@ paper_usenix/**/*.fdb_latexmk
 paper_usenix/**/*.synctex.gz
 paper_usenix/**/missfont.log
 paper_usenix/**/*.pdf
+!paper_usenix/figures/*.pdf
