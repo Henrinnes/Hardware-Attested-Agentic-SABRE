@@ -2,16 +2,20 @@
 Credible fusion baselines on real RanSMAP (Reviewer 3, priority item 4:
 "baselines are too weak... add logistic regression, decision tree...").
 
-Trains two standard, learned baselines -- logistic regression and a
-depth-limited decision tree -- on the SAME real, fully-fused (risk,
-uncertainty) pair our own policy consumes (the trained, CTGAN-augmented
-Decision MLP output from experiment_ransmap_three_agent.py, not a raw
-single-agent score), calibrated on the family-holdout split's real,
-in-distribution VAL set and evaluated on the same held-out, family-shifted
-TEST set used throughout this project's real-data work. No leakage:
-baselines never see test labels during fitting/threshold selection, and
-"our policy" comparison point uses the identical fused features, so the
-comparison is genuinely apples-to-apples, not baselines-on-a-weaker-signal.
+Trains five standard, learned baselines -- logistic regression, a
+depth-limited decision tree, a random forest, gradient boosting, and a
+small MLP -- on the SAME real, fully-fused (risk, uncertainty) pair our
+own policy consumes (the trained, CTGAN-augmented Decision MLP output
+from experiment_ransmap_three_agent.py, not a raw single-agent score),
+calibrated on the family-holdout split's real, in-distribution VAL set
+and evaluated on the same held-out, family-shifted TEST set used
+throughout this project's real-data work. No leakage: baselines never see
+test labels during fitting/threshold selection, and "our policy"
+comparison point uses the identical fused features, so the comparison is
+genuinely apples-to-apples, not baselines-on-a-weaker-signal. The three
+stronger model classes (random forest, gradient boosting, MLP) exist to
+check whether logistic regression/a single tree understated how much a
+learned model can beat our rule-based policy on this signal.
 
 Deliberately a simpler action space for the baselines (binary
 contain/allow, no monitor/escalate middle ground) -- an honest baseline,
@@ -28,7 +32,9 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.neural_network import MLPClassifier
 from sklearn.tree import DecisionTreeClassifier
 
 AGENTIC_SABRE_ROOT = Path("/home/henry_k/Agentic_SABRE")
@@ -178,6 +184,35 @@ def run():
     rows.append({"method": "decision_tree_depth3", "tau": tau_tree, "miss_rate": miss_tree,
                  "over_contain_rate": over_tree, "weighted_cost": cost_tree})
 
+    # -- Stronger baselines, same real fused (risk, uncertainty) pair, same
+    #    val-set threshold sweep: a bagging ensemble, a boosting ensemble,
+    #    and a small neural net, to see whether a model class beyond
+    #    logistic regression/a single tree closes the gap further.
+    def fit_and_score(clf):
+        clf.fit(feats_val, y_val)
+        return clf.predict_proba(feats_val)[:, 1], clf.predict_proba(feats_test)[:, 1]
+
+    rf = RandomForestClassifier(n_estimators=200, random_state=SEED, n_jobs=-1)
+    probs_val_rf, probs_test_rf = fit_and_score(rf)
+    tau_rf = best_threshold(probs_val_rf, y_val)
+    cost_rf, miss_rf, over_rf = cost_at_threshold(probs_test_rf, y_test, tau_rf)
+    rows.append({"method": "random_forest", "tau": tau_rf, "miss_rate": miss_rf,
+                 "over_contain_rate": over_rf, "weighted_cost": cost_rf})
+
+    gb = GradientBoostingClassifier(random_state=SEED)
+    probs_val_gb, probs_test_gb = fit_and_score(gb)
+    tau_gb = best_threshold(probs_val_gb, y_val)
+    cost_gb, miss_gb, over_gb = cost_at_threshold(probs_test_gb, y_test, tau_gb)
+    rows.append({"method": "gradient_boosting", "tau": tau_gb, "miss_rate": miss_gb,
+                 "over_contain_rate": over_gb, "weighted_cost": cost_gb})
+
+    mlp_clf = MLPClassifier(hidden_layer_sizes=(16, 8), max_iter=2000, random_state=SEED)
+    probs_val_mlp, probs_test_mlp = fit_and_score(mlp_clf)
+    tau_mlp = best_threshold(probs_val_mlp, y_val)
+    cost_mlp, miss_mlp, over_mlp = cost_at_threshold(probs_test_mlp, y_test, tau_mlp)
+    rows.append({"method": "mlp", "tau": tau_mlp, "miss_rate": miss_mlp,
+                 "over_contain_rate": over_mlp, "weighted_cost": cost_mlp})
+
     # -- Our fused rule-based policy, same binary framing (contain=quarantine-or-worse,
     #    allow=allow/monitor/escalate) for a fair cost comparison on the identical
     #    fused risk/uncertainty pair. Reported at BOTH the paper's default threshold
@@ -250,6 +285,25 @@ def run():
     fair_rows.append({"method": "decision_tree_3way", "tau_low": tau_low_tree, "tau_high": tau_high_tree,
                        "miss_rate": miss3_tree, "over_contain_rate": over3_tree, "escalate_rate": esc3_tree,
                        "weighted_cost": cost3_tree})
+
+    tau_low_rf, tau_high_rf = best_threshold_pair(probs_val_rf, y_val)
+    cost3_rf, miss3_rf, over3_rf, esc3_rf = three_way_at_thresholds(probs_test_rf, y_test, tau_low_rf, tau_high_rf)
+    fair_rows.append({"method": "random_forest_3way", "tau_low": tau_low_rf, "tau_high": tau_high_rf,
+                       "miss_rate": miss3_rf, "over_contain_rate": over3_rf, "escalate_rate": esc3_rf,
+                       "weighted_cost": cost3_rf})
+
+    tau_low_gb, tau_high_gb = best_threshold_pair(probs_val_gb, y_val)
+    cost3_gb, miss3_gb, over3_gb, esc3_gb = three_way_at_thresholds(probs_test_gb, y_test, tau_low_gb, tau_high_gb)
+    fair_rows.append({"method": "gradient_boosting_3way", "tau_low": tau_low_gb, "tau_high": tau_high_gb,
+                       "miss_rate": miss3_gb, "over_contain_rate": over3_gb, "escalate_rate": esc3_gb,
+                       "weighted_cost": cost3_gb})
+
+    tau_low_mlp, tau_high_mlp = best_threshold_pair(probs_val_mlp, y_val)
+    cost3_mlp, miss3_mlp, over3_mlp, esc3_mlp = three_way_at_thresholds(
+        probs_test_mlp, y_test, tau_low_mlp, tau_high_mlp)
+    fair_rows.append({"method": "mlp_3way", "tau_low": tau_low_mlp, "tau_high": tau_high_mlp,
+                       "miss_rate": miss3_mlp, "over_contain_rate": over3_mlp, "escalate_rate": esc3_mlp,
+                       "weighted_cost": cost3_mlp})
 
     def policy_miss_over_escalate(risk, sig, y, tau_high):
         thresholds = PolicyThresholds(risk_medium=DEFAULT_THRESHOLDS.risk_medium,
