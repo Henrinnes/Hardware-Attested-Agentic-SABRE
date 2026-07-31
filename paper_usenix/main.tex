@@ -43,17 +43,62 @@ for Ransomware Detection in Protected Virtual Machines]}
 %-------------------------------------------------------------------------------
 \section{Introduction}
 %-------------------------------------------------------------------------------
-% TODO. Security-venue framing: lead with the deployment problem (Protected
-% VMs, key release, ransomware) and the systems contribution (real
-% attestation + real fused detector + Zero Trust policy), not an AI-methods
-% framing. Central hypothesis can be retained from the AAAI paper but
-% de-emphasized relative to the real-implementation contribution.
+Ransomware that targets virtualised infrastructure increasingly runs
+alongside, or inside, workloads that are themselves protected:
+Protected/Confidential Virtual Machines (PVMs) built on AMD SEV-SNP or
+Intel TDX deliberately reduce what a hypervisor is allowed to observe. A
+key-release decision for such a workload -- should this platform be
+trusted to hold this workload's secrets right now -- is a systems and
+security problem before it is a detection problem: a behavioural detector
+can be highly confident a workload is benign while saying nothing about
+whether the \emph{platform} underneath has been tampered with, and a
+platform can pass every integrity check while still hosting a genuinely
+compromised guest. Treating a confident behavioural verdict as a proxy
+for platform trust is unsound, because the two are causally independent
+failure surfaces, not two views of the same one.
 
-% Disclosure paragraph (USENIX policy: must relate to own concurrent
-% submissions). Anonymized citation here; non-anonymous version to be
-% emailed to program chairs at submission time.
-% TODO: add \cite{our_concurrent_submission} placeholder bib entry and the
-% actual disclosure sentence once the overlap boundary is finalized.
+Fusing platform attestation with behavioural risk and epistemic
+uncertainty into one policy eliminates two distinct, independently
+measurable failure modes -- unsafe key release on a compromised platform,
+and missed detection on a trusted one -- that any single-signal policy
+exhibits by construction (\S\ref{sec:evaluation}). This is not, by
+itself, a new claim: a concurrent submission \cite{our_concurrent_aaai_submission}
+establishes it under a purely simulated methodology. What this paper adds
+is real: a real attestation backend (TPM 2.0 command sequence against
+\texttt{swtpm}/\texttt{tpm2-tools}, not a hash simulator), a real,
+leak-safe three-agent fused detector evaluated on held-out RanSMAP (not
+Gaussian-calibrated populations), real Mondrian conformal calibration
+exposing a genuine coverage failure under distribution shift, and real
+learned baselines our own policy does not yet beat -- reported with the
+mechanism traced, not left as an unexplained gap. We disclose this overlap
+here, per venue policy, rather than present the two as unrelated: the
+non-anonymous relationship between both submissions has been provided to
+the program chairs separately.
+
+Our contributions:
+\begin{itemize}
+    \item A real TPM 2.0 attestation backend (key creation, PCR
+    extension, signed quoting, independent verification) against a live
+    \texttt{swtpm} instance, with $100\%$ real replay- and tamper-detection
+    and measured (not estimated) round-trip latency.
+    \item A real, leak-safe three-agent fused risk/uncertainty pipeline on
+    held-out, family-shifted RanSMAP data, superseding a single-agent
+    real-data check with the base framework's own headline-number
+    procedure, reproduced independently.
+    \item Real Mondrian conformal calibration exposing a genuine,
+    quantified coverage failure under distribution shift, and a real
+    conformal-vs-placeholder decision comparison traced to its structural
+    cause rather than reported as a bare null result.
+    \item A real learned-baseline comparison (logistic regression, decision
+    tree, a fair escalate-crediting extension of both) that our own policy
+    does not yet win, with the reason identified: an AND-conjunction of
+    two independently-thresholded signals, corroborated as a genuine
+    design departure from the base framework's own already-tuned,
+    OR-structured triage rule.
+    \item A deployment-scoped threat model (key lifecycle, attestation
+    composition, a concrete TOCTOU mitigation via telemetry-PCR chaining)
+    precise enough to be evaluable, not just named.
+\end{itemize}
 
 \section{Threat Model}
 
