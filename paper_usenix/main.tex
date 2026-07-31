@@ -74,9 +74,11 @@ Fusing platform attestation with behavioural risk and epistemic
 uncertainty into one policy eliminates two distinct, independently
 measurable failure modes -- unsafe key release on a compromised platform,
 and missed detection on a trusted one -- that any single-signal policy
-exhibits by construction (\S\ref{sec:evaluation}). This is not, by
+exhibits by construction. This is not, by
 itself, a new claim: a concurrent submission \cite{our_concurrent_aaai_submission}
-establishes it under a purely simulated methodology. What this paper adds
+establishes it, with the single-signal-vs-fused comparison this claim
+rests on, under a purely simulated methodology; we do not repeat that
+comparison here. What this paper adds
 is real: a real attestation backend (TPM 2.0 command sequence against
 \texttt{swtpm}/\texttt{tpm2-tools}, not a hash simulator), a real,
 leak-safe three-agent fused detector evaluated on held-out RanSMAP (not
@@ -209,9 +211,12 @@ attributed to the session in which it occurred, one window late, not
 instantaneously -- but it converts an open-ended, unbounded TOCTOU window
 into a bounded, one-session detection delay, using exactly the
 \texttt{tpm2-tools} primitives our real attestation backend already
-provides (\S\ref{sec:real-attestation}), not a new mechanism. We evaluate
-detection delay under this design in \S\ref{sec:evaluation} (TODO once
-Implementation lands).
+provides (\S\ref{sec:real-attestation}), not a new mechanism. The
+primitive this mitigation depends on, \texttt{TPM2\_PCR\_Extend}, is
+validated for real in \S\ref{sec:evaluation}; measuring end-to-end
+detection delay for the full mitigation requires wiring a running in-guest
+collector to it, which we have not yet done -- stated plainly as a
+limitation, not implied as done (Discussion and Limitations).
 
 \subsection{Attack Scenarios}
 \textbf{Scenario 1 (compromised platform, quiet guest).} Tampered boot
@@ -234,8 +239,10 @@ exactly the gap our telemetry-PCR binding (\S\ref{sec:toctou-mitigation})
 targets: replayed or suppressed windows change $\mathrm{PCR}_{\text{tel}}$
 relative to what the collector would have produced honestly, so the
 \emph{next} attestation -- not the current one -- catches the
-discrepancy. We evaluate detection delay for this scenario in
-\S\ref{sec:evaluation} (TODO once Implementation lands).
+discrepancy. Measuring real detection delay for this exact scenario needs
+the same end-to-end in-guest wiring named above and is not yet done
+(Discussion and Limitations); \texttt{TPM2\_PCR\_Extend}'s own correctness,
+which this mitigation depends on, is validated in \S\ref{sec:evaluation}.
 
 \section{Design}
 \label{sec:design}
@@ -279,8 +286,9 @@ $}
 \end{equation}
 Every $a{=}0$ branch contains \textsc{DenyKey}, independent of $r,u,c$: a
 failed attestation overrides risk-based reasoning by construction, not
-merely on the samples tested. This is the property our real-data
-evaluation (\S\ref{sec:evaluation}) checks empirically holds at $100\%$,
+merely on the samples tested. This is the property our real-data pipeline
+(\S\ref{sec:three-agent}) and our real attestation backend
+(\S\ref{sec:evaluation}) both check empirically holds at $100\%$,
 and is the one property this design treats as non-negotiable -- everything
 else ($\Theta$'s specific values) is a tuned, revisitable operating point.
 
@@ -320,6 +328,7 @@ We validated the real backend rather than assert it behaves like the
 simulator (\S\ref{sec:evaluation}).
 
 \subsection{Full Three-Agent Real-Data Pipeline}
+\label{sec:three-agent}
 We supersede the AAAI submission's Behavioural-CNN-only real-data check
 with the full Semantic+Behavioural+Knowledge $\to$ Decision MLP fusion,
 reusing the base framework's own leak-safe cross-dataset scoring rather
@@ -392,7 +401,7 @@ guarantee. Second, comparing this real, data-calibrated predictor against
 the threshold-based placeholder used in the main policy evaluation
 produces \emph{zero} decision flips out of $11{,}604$ real windows, and we
 traced why rather than reporting a bare null result: at the 95\%-nominal
-calibration, the real ambiguous region is exactly $r\in[0.402,0.510]$,
+calibration, the real ambiguous region is $r\in[0.395,0.508]$,
 entirely below the policy's $0.7$ High-risk threshold, so the Quarantine
 rule's single-class check is never exercised in either the placeholder or
 the real-calibrated case -- a stronger, data-backed version of the same
@@ -409,9 +418,9 @@ objective ($c_{\text{FN}}{=}10, c_{\text{FP}}{=}3$) used throughout this
 work. Both baselines choose a single probability threshold minimising
 validation cost, then commit to a strictly binary contain-or-allow
 decision. Under this binary framing, both baselines outperform our fused
-policy at its default threshold ($0.7$; cost $3.52$) and even our policy
-re-tuned by the identical val-set sweep (cost $3.11$): logistic regression
-reaches cost $1.71$, the decision tree $1.69$.
+policy at its default threshold ($0.7$; cost $3.50$) and even our policy
+re-tuned by the identical val-set sweep (cost $3.09$): logistic regression
+reaches cost $1.76$, the decision tree $1.69$.
 
 We report this honestly rather than reframe it favourably, because the
 comparison is not fully fair in one specific, disclosable way: the binary
@@ -449,7 +458,7 @@ elsewhere in this work) can move $\tau_{\text{med}}, \tau_{\text{high}},
 \kappa$, but cannot change the AND-of-two-thresholds shape of the rule
 itself. We view learning the joint risk-uncertainty decision boundary
 directly, while preserving the attestation-gated \textsc{DenyKey} invariant
-untouched (\S\ref{sec:evaluation} confirms this holds regardless), as the
+untouched (\S\ref{sec:three-agent} confirms this holds regardless), as the
 most concrete next step this comparison points to.
 
 This structural gap is not only a property of our own design choice --
@@ -511,7 +520,7 @@ Decision MLP, and a Bayesian-tuned triage policy \cite{anontifs2026}. We
 consume this three-agent score-pool contract (fused risk probability,
 maximum uncertainty), unmodified, and evaluate it -- for the first time
 with all three agents together, on real data -- in
-\S\ref{sec:evaluation}.
+\S\ref{sec:three-agent}.
 
 \textbf{Zero Trust architectures.} NIST SP 800-207 \cite{rose2020zerotrust}
 formalises Zero Trust as continuous, per-session trust evaluation rather
