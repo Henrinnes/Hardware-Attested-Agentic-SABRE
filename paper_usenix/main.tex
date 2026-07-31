@@ -1,7 +1,6 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% USENIX Security 2027 submission. DRAFT SKELETON -- content sections marked
-% TODO are placeholders pending experiments in progress (see project task
-% list). Anonymous submission: no author names/affiliations below.
+% USENIX Security 2027 submission. Anonymous submission: no author
+% names/affiliations below.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \documentclass[letterpaper,twocolumn,10pt]{article}
 \usepackage{usenix2019_v3}
@@ -118,7 +117,6 @@ Our contributions:
 \section{Threat Model}
 
 \subsection{Deployment Architecture}
-% DRAFT -- tighten once Implementation (real swtpm) numbers are in.
 A Protected VM (PVM) runs on a host whose hypervisor is untrusted for
 confidentiality (SEV-SNP/TDX model): the hypervisor cannot read guest
 memory, but it schedules the guest, mediates I/O, and can compromise
@@ -156,6 +154,7 @@ static, replayable secret.
 out a raw, long-lived key; see \S\ref{sec:key-lifecycle}.
 
 \subsection{Attestation Composition}
+\label{sec:attestation-composition}
 Our simulator (and the real \texttt{swtpm}/\texttt{tpm2-tools} backend,
 \S\ref{sec:real-attestation}) models a vTPM 2.0 endorsement layered
 \emph{on top of}, not in place of, the CVM's own hardware attestation
@@ -635,7 +634,7 @@ expected PCR value. Both match the simulator's own $100\%$ figures
 reported earlier in this project's development, now confirmed against a
 real TPM command sequence rather than assumed to transfer.
 
-Real TPM2\_Quote-plus-verify round-trip latency, measured over $50$
+Real \texttt{TPM2\_Quote}-plus-verify round-trip latency, measured over $50$
 trials via subprocess-per-operation \texttt{tpm2-tools} CLI calls (a
 realistic integration pattern, not a micro-optimised persistent-session
 one): median $127.7\,\text{ms}$, mean $125.8\,\text{ms}$, p95
@@ -683,7 +682,7 @@ co-located VMs, the setting our real backend targets. AMD SEV-SNP
 \cite{amd2020sevsnp} and Intel TDX \cite{intel2022tdx} extend whole-VM
 confidentiality/integrity further, reducing hypervisor visibility -- the
 tension motivating in-boundary telemetry over externally inspected memory,
-and the composition question \S\ref{sec:real-attestation} answers
+and the composition question \S\ref{sec:attestation-composition} answers
 explicitly rather than leaves implicit.
 
 \textbf{Conformal prediction as a safety gate.} Conformal prediction
@@ -704,8 +703,8 @@ SEV-SNP and TDX (already covered), open frameworks such as Keystone build
 customizable TEEs on RISC-V with their own attestation chain
 \cite{lee2020keystone}, giving a second, independently-verifiable
 reference point for our vTPM-over-CVM composition
-(\S\ref{sec:real-attestation}) rather than treating hardware attestation as
-a single monolithic mechanism.
+(\S\ref{sec:attestation-composition}) rather than treating hardware
+attestation as a single monolithic mechanism.
 
 \textbf{Attestation-based secret provisioning.} Parma gates a confidential
 container group's execution and secret access on an attested execution
@@ -798,7 +797,7 @@ to the concurrent AAAI submission and unchanged by anything added here.
 
 None of these limitations affect the one property we treat as
 non-negotiable rather than tunable: attestation failure overrides
-risk-based reasoning by construction (Proposition, \S\ref{sec:design}),
+risk-based reasoning by construction (Proposition~1, \S\ref{sec:design}),
 confirmed at $100\%$ against real, family-shifted classifier output and a
 real TPM command sequence alike.
 
