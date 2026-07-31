@@ -325,19 +325,43 @@ re-tuned by the identical val-set sweep (cost $3.11$): logistic regression
 reaches cost $1.71$, the decision tree $1.69$.
 
 We report this honestly rather than reframe it favourably, because the
-comparison is not yet fully fair in one specific, disclosable way: the
-binary contain/allow framing credits neither baseline nor our policy for
+comparison is not fully fair in one specific, disclosable way: the binary
+contain/allow framing credits neither baseline nor our policy for
 \textsc{Escalate} -- our policy's actual point of differentiation, which
 defers high-uncertainty cases to human review instead of forcing a binary
 auto-decision -- as anything other than a miss. Under this metric, every
-session our policy correctly escalates (rather than forcibly
-quarantining or allowing) is counted against it exactly as if it had been
-allowed outright, which structurally penalises the one thing a
-neither-baseline can do at all. A fair three-way extension of both
-baselines (a second threshold carving out their own ``escalate'' band,
-fit by the same procedure) is the natural next step and, we expect, would
-narrow or reverse this gap; we flag it as a concrete, scoped limitation of
-the present comparison rather than omit the unfavourable numbers.
+session our policy correctly escalates is counted against it exactly as
+if it had been allowed outright, which structurally penalises the one
+thing neither baseline can do at all.
+
+We therefore built the fair version rather than assert it would help: a
+second threshold gives each baseline its own escalate band, fit by the
+same val-set cost sweep (now including the escalation cost term
+$c_{\text{esc}}{=}1$, matching the main objective exactly), and our
+policy's own escalate rate is credited rather than counted as a miss for
+both its default and tuned points. The result does \emph{not} favour us:
+logistic regression reaches cost $1.44$, the decision tree $1.46$, while
+our policy reaches $3.50$ (default) and $3.44$ (tuned) -- the gap narrows
+only slightly and does not reverse.
+
+We investigated why rather than stop at the number. Our policy's
+\textsc{Escalate} branch requires \emph{both} high risk \emph{and} high
+uncertainty -- a conjunction of two independently-thresholded signals.
+The learned baselines' escalate band, by contrast, is simply their own
+predicted-probability's ambiguity region: wherever the model itself is
+unsure, regardless of why. At $\tau_{\text{high}}{=}0.7$ our policy
+escalates only $0.4\%$ of test sessions; even tuned, $34.2\%$ -- while the
+logistic-regression escalate band alone covers $47.1\%$. On real,
+non-separable data, a single learned ambiguity region evidently hedges far
+more effectively than our rule's conjunction of two separately-thresholded
+signals. This is a genuine limitation of the policy's \emph{structure}, not
+merely its threshold values: TPE-style tuning of $\Theta$ (as used
+elsewhere in this work) can move $\tau_{\text{med}}, \tau_{\text{high}},
+\kappa$, but cannot change the AND-of-two-thresholds shape of the rule
+itself. We view learning the joint risk-uncertainty decision boundary
+directly, while preserving the attestation-gated \textsc{DenyKey} invariant
+untouched (\S\ref{sec:evaluation} confirms this holds regardless), as the
+most concrete next step this comparison points to.
 
 \subsection{Robustness and Latency}
 % TODO. Latency section can now report REAL attestation round-trip cost

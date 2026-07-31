@@ -46,6 +46,8 @@ SEED = 0
 DEFAULT_THRESHOLDS = PolicyThresholds()
 
 C_FN, C_FP = 10.0, 3.0  # same relative weights as the main cost objective
+C_ESC = 1.0  # matches the main paper's cost objective's escalation weight
+N_GRID = 60  # quantile candidates per threshold for the 2D escalate-band sweep
 
 
 def score_subset(subset, beh_m, beh_sc, know_m, know_sc, know_lookup, sem_fill):
@@ -79,6 +81,31 @@ def best_threshold(probs_val, y_val):
         if cost < best[0]:
             best = (cost, tau)
     return best[1]
+
+
+def three_way_at_thresholds(probs, y, tau_low, tau_high, c_fn=C_FN, c_fp=C_FP, c_esc=C_ESC):
+    """allow if probs<tau_low, escalate if tau_low<=probs<tau_high, contain if probs>=tau_high."""
+    allow = probs < tau_low
+    escalate = (probs >= tau_low) & (probs < tau_high)
+    contain = probs >= tau_high
+    miss = float((allow & (y == 1)).mean())
+    over_contain = float((contain & (y == 0)).mean())
+    escalate_rate = float(escalate.mean())
+    cost = c_fn * miss + c_fp * over_contain + c_esc * escalate_rate
+    return cost, miss, over_contain, escalate_rate
+
+
+def best_threshold_pair(probs_val, y_val, n_grid=N_GRID):
+    quantiles = np.quantile(probs_val, np.linspace(0, 1, n_grid))
+    best = (float("inf"), quantiles[0], quantiles[0])
+    for tau_low in quantiles:
+        for tau_high in quantiles:
+            if tau_high < tau_low:
+                continue
+            cost, _, _, _ = three_way_at_thresholds(probs_val, y_val, tau_low, tau_high)
+            if cost < best[0]:
+                best = (cost, tau_low, tau_high)
+    return best[1], best[2]
 
 
 def run():
@@ -201,11 +228,86 @@ def run():
         writer.writeheader()
         writer.writerows(rows)
 
-    return out_path, rows
+    # ══════════════════════════════════════════════════════════════════
+    # Fair 3-way extension (Task 30): give the baselines their own
+    # escalate band via a second threshold, fit by the same val-set
+    # cost-sweep procedure, now scored with the full 3-term cost
+    # (miss, over-contain, escalate) so Escalate is credited for
+    # everyone, not just penalised for our policy.
+    # ══════════════════════════════════════════════════════════════════
+    print("Fitting fair 3-way (allow/escalate/contain) thresholds ...")
+    fair_rows = []
+
+    tau_low_lr, tau_high_lr = best_threshold_pair(probs_val_lr, y_val)
+    cost3_lr, miss3_lr, over3_lr, esc3_lr = three_way_at_thresholds(probs_test_lr, y_test, tau_low_lr, tau_high_lr)
+    fair_rows.append({"method": "logistic_regression_3way", "tau_low": tau_low_lr, "tau_high": tau_high_lr,
+                       "miss_rate": miss3_lr, "over_contain_rate": over3_lr, "escalate_rate": esc3_lr,
+                       "weighted_cost": cost3_lr})
+
+    tau_low_tree, tau_high_tree = best_threshold_pair(probs_val_tree, y_val)
+    cost3_tree, miss3_tree, over3_tree, esc3_tree = three_way_at_thresholds(
+        probs_test_tree, y_test, tau_low_tree, tau_high_tree)
+    fair_rows.append({"method": "decision_tree_3way", "tau_low": tau_low_tree, "tau_high": tau_high_tree,
+                       "miss_rate": miss3_tree, "over_contain_rate": over3_tree, "escalate_rate": esc3_tree,
+                       "weighted_cost": cost3_tree})
+
+    def policy_miss_over_escalate(risk, sig, y, tau_high):
+        thresholds = PolicyThresholds(risk_medium=DEFAULT_THRESHOLDS.risk_medium,
+                                       risk_high=tau_high,
+                                       uncertainty_high=DEFAULT_THRESHOLDS.uncertainty_high)
+        engine_ = ZeroTrustPolicyEngine(thresholds)
+        miss = over = esc = 0
+        for ri, ui, yi in zip(risk, sig, y):
+            conformal = ConformalResult.from_risk_score(
+                float(ri), tau_low=thresholds.risk_medium, tau_high=thresholds.risk_high
+            )
+            decision = engine_.decide(True, float(ri), float(ui), conformal)
+            actions = {a.value for a in decision.actions}
+            contains = "quarantine" in actions
+            escalates = "escalate" in actions
+            if not contains and yi == 1:
+                miss += 1
+            if contains and yi == 0:
+                over += 1
+            if escalates:
+                esc += 1
+        n = len(y)
+        return miss / n, over / n, esc / n
+
+    miss3_def, over3_def, esc3_def = policy_miss_over_escalate(risk_test, sig_test, y_test, DEFAULT_THRESHOLDS.risk_high)
+    cost3_def = C_FN * miss3_def + C_FP * over3_def + C_ESC * esc3_def
+    fair_rows.append({"method": "our_fused_policy_default_3term", "tau_low": None, "tau_high": DEFAULT_THRESHOLDS.risk_high,
+                       "miss_rate": miss3_def, "over_contain_rate": over3_def, "escalate_rate": esc3_def,
+                       "weighted_cost": cost3_def})
+
+    best3 = (float("inf"), DEFAULT_THRESHOLDS.risk_high)
+    for tau_high in val_taus:
+        mv, ov, ev = policy_miss_over_escalate(risk_val, sig_val, y_val, float(tau_high))
+        cv = C_FN * mv + C_FP * ov + C_ESC * ev
+        if cv < best3[0]:
+            best3 = (cv, float(tau_high))
+    tau_ours_tuned3 = best3[1]
+    miss3_tun, over3_tun, esc3_tun = policy_miss_over_escalate(risk_test, sig_test, y_test, tau_ours_tuned3)
+    cost3_tun = C_FN * miss3_tun + C_FP * over3_tun + C_ESC * esc3_tun
+    fair_rows.append({"method": "our_fused_policy_tuned_3term", "tau_low": None, "tau_high": tau_ours_tuned3,
+                       "miss_rate": miss3_tun, "over_contain_rate": over3_tun, "escalate_rate": esc3_tun,
+                       "weighted_cost": cost3_tun})
+
+    fair_path = RESULTS_DIR / "ransmap_baselines_fair3way.csv"
+    with open(fair_path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["method", "tau_low", "tau_high", "miss_rate",
+                                                "over_contain_rate", "escalate_rate", "weighted_cost"])
+        writer.writeheader()
+        writer.writerows(fair_rows)
+
+    return out_path, rows, fair_path, fair_rows
 
 
 if __name__ == "__main__":
-    out_path, rows = run()
+    out_path, rows, fair_path, fair_rows = run()
     print(f"Wrote {out_path}")
     for row in rows:
+        print(row)
+    print(f"\nWrote {fair_path} (fair 3-way: escalate credited for everyone)")
+    for row in fair_rows:
         print(row)
