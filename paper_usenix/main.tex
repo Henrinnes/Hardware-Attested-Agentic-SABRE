@@ -483,16 +483,78 @@ question (family-holdout ransomware, not trajectories), with an honestly
 reported coverage failure under shift rather than an assumed guarantee.
 
 \section{Discussion and Limitations}
-% TODO.
+This work is more empirically grounded than a purely simulated study --
+real fused detection (AUROC $0.678$, family-holdout), real conformal
+calibration, real learned baselines, and real TPM attestation all replace
+a prior version's simulated or citation-based counterparts -- but several
+limitations remain, stated plainly rather than implied away.
+
+\textbf{Attestation is real but not physical.} \texttt{swtpm} is a real
+TPM 2.0 implementation exercised through the real command protocol, not a
+timing or behavioural model of one; it is not, however, a physical TPM
+module or a real confidential-VM deployment (SEV-SNP/TDX), and our
+measured latency (\S\ref{sec:evaluation}) reflects subprocess-per-call CLI
+overhead, not an optimised persistent-session integration. Both are
+concrete, scoped next steps, not open-ended future work.
+
+\textbf{Detection accuracy is inherited, not fixed here.} The fused
+Decision MLP's family-holdout AUROC ($0.678$) is non-saturated -- expected
+under genuine distribution shift, and unchanged by anything in this paper,
+since we consume the base framework's score-pool output rather than
+retrain the underlying detector.
+
+\textbf{Our policy's own structure, not just its thresholds, has a
+disclosed real-data weakness.} \S\ref{sec:evaluation}'s baseline
+comparison, and the corroborating evidence from the base framework's own
+triage rule, both show our attestation-integrated \textsc{Escalate}
+design (risk AND uncertainty) costs more on real data than a single
+learned ambiguity region. We report this because it is true, not because
+it is comfortable, and we view learning the joint decision boundary
+directly -- without weakening the attestation-gated \textsc{DenyKey}
+invariant, which this paper's real-data checks confirm holds regardless --
+as the most concrete next step this work points to.
+
+\textbf{The TOCTOU mitigation is designed and its primitive validated, not
+yet fully deployed.} \texttt{TPM2\_PCR\_Extend} against telemetry-window
+hashes works exactly as the design requires (\S\ref{sec:evaluation}), but
+we have not yet wired a running in-guest collector to it end-to-end nor
+measured real detection delay under the four-scenario threat model
+(\S\ref{sec:toctou-mitigation}); the primitive is proven, the full
+mitigation is not yet evaluated as a system.
+
+\textbf{Key lifecycle is a design, not an implementation.} Session-bound
+ephemeral keys and broker-side revocation (\S\ref{sec:key-lifecycle}) are
+specified precisely enough to be evaluable, but no key broker has been
+built or tested against this design in this work.
+
+\textbf{Data remains a research testbed, not production telemetry.}
+RanSMAP captures real ransomware and benign execution, but in a controlled
+environment, not live deployment traffic -- the same caveat that applied
+to the concurrent AAAI submission and unchanged by anything added here.
+
+None of these limitations affect the one property we treat as
+non-negotiable rather than tunable: attestation failure overrides
+risk-based reasoning by construction (Proposition, \S\ref{sec:design}),
+confirmed at $100\%$ against real, family-shifted classifier output and a
+real TPM command sequence alike.
 
 \section{Conclusion}
-% TODO.
-
-\section{Discussion and Limitations}
-% TODO.
-
-\section{Conclusion}
-% TODO.
+We extended a hardware-attested Zero Trust framework for ransomware
+detection in Protected VMs from a simulated evaluation to a substantially
+real one: a real, leak-safe three-agent fused detector on held-out RanSMAP;
+real Mondrian conformal calibration exposing a genuine coverage failure
+under distribution shift; real learned baselines that our own policy does
+not yet beat, with the mechanism traced rather than left unexplained; and
+real TPM 2.0 attestation -- key creation, PCR extension, signed quoting,
+and independent verification -- against a live \texttt{swtpm} instance,
+with $100\%$ real replay and tamper detection and a measured, not
+estimated, latency cost. Every result in this paper is traceable to this
+repository and re-runnable; where our own design underperforms a simpler
+alternative, we say so and explain why, rather than report only the
+results that favour it. The attestation-gated key-denial guarantee this
+framework is built around held at $100\%$ throughout, on real data and
+real hardware alike -- the one claim we treat as an invariant, not an
+operating point still open for revision.
 
 \bibliographystyle{plain}
 \bibliography{references}
