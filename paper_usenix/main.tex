@@ -31,13 +31,28 @@ for Ransomware Detection in Protected Virtual Machines]}
 %-------------------------------------------------------------------------------
 \begin{abstract}
 %-------------------------------------------------------------------------------
-% TODO: <=150-200 words. Draft once headline real-data/real-attestation
-% numbers are in. Should lead with what's NEW relative to the concurrent
-% AAAI submission (disclosed per USENIX policy): real swtpm/tpm2-tools
-% attestation (not a hash simulator), a real three-agent fused Decision MLP
-% on held-out RanSMAP (not Behavioural-CNN-only), real Mondrian conformal
-% calibration (coverage-under-shift result already in hand), and credible
-% fusion baselines.
+Key-release decisions for ransomware-targeted workloads in Protected
+Virtual Machines need both behavioural evidence and hardware platform
+trust: a confident detector says nothing about whether the platform
+underneath has been tampered with. A concurrent submission establishes a
+Zero Trust policy fusing both signals under a purely simulated
+methodology; this paper replaces every major simulated or estimated
+component with a real one and reports what changes. A real TPM 2.0
+attestation backend (key creation, PCR extension, signed quoting,
+independent verification against a live \texttt{swtpm} instance) achieves
+$100\%$ real replay- and tamper-detection at a measured, not estimated,
+latency roughly four orders of magnitude above pure-software policy
+fusion. A real, leak-safe three-agent fused detector on held-out,
+family-shifted RanSMAP data reaches AUROC $0.678$, and real Mondrian
+conformal calibration exposes a genuine coverage failure under
+distribution shift (95\% nominal to $70\%$ empirical). Most notably, a
+real comparison against simple learned baselines shows our own
+attestation-integrated policy does not yet win on real data, and we trace
+this to a specific, disclosed structural cause -- corroborated by the base
+framework's own already-tuned triage rule -- rather than report only
+favourable results. The one property that holds regardless, on real data
+and real hardware alike: attestation failure denies key release at
+$100\%$, by construction.
 \end{abstract}
 
 %-------------------------------------------------------------------------------
