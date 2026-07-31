@@ -217,6 +217,33 @@ validated for real in \S\ref{sec:evaluation}; measuring end-to-end
 detection delay for the full mitigation requires wiring a running in-guest
 collector to it, which we have not yet done -- stated plainly as a
 limitation, not implied as done (Discussion and Limitations).
+Algorithm~\ref{alg:toctou} states the two sides of this mechanism
+precisely -- the collector-side extension this section describes, and the
+verifier-side check Lemma~1 (\S\ref{sec:design}) proves
+bounds exposure to one session.
+\begin{algorithm}[t]
+\caption{Telemetry-bound attestation, per session $i$}
+\label{alg:toctou}
+\begin{algorithmic}[1]
+\STATE \textbf{Collector (in-guest, continuous):}
+\FOR{each telemetry window $w$ read}
+  \STATE $\mathrm{PCR}_{\text{tel}} \gets H(\mathrm{PCR}_{\text{tel}} \,\|\, H(w))$ via \texttt{TPM2\_PCR\_Extend}
+\ENDFOR
+\STATE \textbf{Verifier (once per session, at quote time):}
+\STATE $\mathrm{quote}_i \gets \texttt{TPM2\_Quote}(\mathrm{PCR}_{\text{boot}}, \mathrm{PCR}_{\text{tel}}, \mathrm{nonce}_i)$
+\IF{\texttt{tpm2\_checkquote}$(\mathrm{quote}_i, \mathrm{nonce}_i)$ fails}
+  \RETURN $a \gets 0$ \COMMENT{signature/nonce mismatch}
+\ELSIF{$\mathrm{PCR}_{\text{tel}}(\mathrm{quote}_i) \neq$ expected}
+  \RETURN $a \gets 0$ \COMMENT{tampering in session $i{-}1$'s window, caught one session late}
+\ELSE
+  \RETURN $a \gets 1$
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+Only \texttt{TPM2\_PCR\_Extend} and quote verification are validated
+against the real backend here (\S\ref{sec:evaluation}); the collector loop
+as a running in-guest process is specified, not yet deployed end-to-end,
+consistent with the limitation already stated above.
 
 \subsection{Attack Scenarios}
 \textbf{Scenario 1 (compromised platform, quiet guest).} Tampered boot
@@ -284,13 +311,104 @@ $\pi_\Theta(r,u,a,c)$ is:
 \end{cases}
 $}
 \end{equation}
-Every $a{=}0$ branch contains \textsc{DenyKey}, independent of $r,u,c$: a
-failed attestation overrides risk-based reasoning by construction, not
-merely on the samples tested. This is the property our real-data pipeline
-(\S\ref{sec:three-agent}) and our real attestation backend
-(\S\ref{sec:evaluation}) both check empirically holds at $100\%$,
-and is the one property this design treats as non-negotiable -- everything
-else ($\Theta$'s specific values) is a tuned, revisitable operating point.
+Algorithm~\ref{alg:policy} states the same rule procedurally, exactly as
+implemented -- Equation~\eqref{eq:policy} and Algorithm~\ref{alg:policy}
+are two views of one function, not two designs.
+\begin{algorithm}[t]
+\caption{Zero Trust policy evaluation, $\pi_\Theta(r,u,a,c)$}
+\label{alg:policy}
+\begin{algorithmic}[1]
+\REQUIRE risk $r$, uncertainty $u$, attestation predicate $a\in\{0,1\}$, conformal set $c$, thresholds $\Theta=(\tau_{\text{med}},\tau_{\text{high}},\kappa)$
+\ENSURE action set $\pi_\Theta$ (codomain as in Equation~\eqref{eq:policy})
+\STATE $\rho \gets \textsc{Bucket}(r; \tau_{\text{med}}, \tau_{\text{high}})$ \COMMENT{Low/Med/High}
+\STATE $\upsilon \gets \textsc{Bucket}(u; \kappa)$ \COMMENT{Low/High}
+\IF{$a = 0$}
+  \IF{$\rho = \textsc{High} \land \upsilon = \textsc{Low}$}
+    \RETURN $\{\textsc{DenyKey}, \textsc{Isolate}\}$
+  \ELSIF{$\rho = \textsc{High} \land \upsilon = \textsc{High}$}
+    \RETURN $\{\textsc{DenyKey}, \textsc{Isolate}, \textsc{Escalate}\}$
+  \ELSE
+    \RETURN $\{\textsc{DenyKey}\}$ \COMMENT{Proposition~1: reached for every remaining $(\rho,\upsilon)$}
+  \ENDIF
+\ELSE
+  \IF{$\rho = \textsc{Low} \land \upsilon = \textsc{Low}$}
+    \RETURN $\{\textsc{Allow}\}$
+  \ELSIF{$\rho = \textsc{Med}$}
+    \RETURN $\{\textsc{Monitor}\}$
+  \ELSIF{$\rho = \textsc{High} \land \upsilon = \textsc{Low} \land |c| = 1$}
+    \RETURN $\{\textsc{Quarantine}\}$
+  \ELSIF{$\rho = \textsc{High} \land \upsilon = \textsc{High}$}
+    \RETURN $\{\textsc{Escalate}\}$
+  \ELSE
+    \RETURN $\{\textsc{Monitor}\}$
+  \ENDIF
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+\textbf{Proposition 1 (attestation dominance).} \emph{For any $(r,u,c)$, if
+$a{=}0$ then $\textsc{DenyKey}\in\pi_\Theta(r,u,a,c)$, for every
+$\Theta$.}
+
+\textit{Proof.} By inspection of Equation~\eqref{eq:policy}: the three
+$a{=}0$ cases -- $\{\textsc{DenyKey},\textsc{Isolate}\}$,
+$\{\textsc{DenyKey},\textsc{Isolate},\textsc{Escalate}\}$, and
+$\{\textsc{DenyKey}\}$ -- are exhaustive over $(\rho,\upsilon)\in
+\{\textsc{Low},\textsc{Med},\textsc{High}\}\times\{\textsc{Low},\textsc{High}\}$
+(the first two cover $\rho{=}\textsc{High}$; the third, \emph{otherwise},
+covers every remaining $(\rho,\upsilon)$ pair), and each one contains
+\textsc{DenyKey}. No case conditions on $c$. $\blacksquare$
+
+This is a finite case-enumeration, not a claim of mathematical depth --
+its value to a verifier is that the guarantee holds \emph{by construction}
+for every reachable state, not merely for the states our real-data
+evaluation happens to sample (\S\ref{sec:three-agent},
+\S\ref{sec:evaluation} both confirm $100\%$ empirically, which is what a
+proof by inspection predicts, not what establishes it).
+
+\textbf{Lemma 1 (bounded TOCTOU exposure).} \emph{Under the telemetry-PCR
+binding of \S\ref{sec:toctou-mitigation}, if the collector or its
+telemetry stream is tampered with at any point after session $i$'s
+attestation, the tampering is reflected in $\mathrm{PCR}_{\text{tel}}$ no
+later than session $i{+}1$'s quote.}
+
+\textit{Proof sketch.} $\mathrm{PCR}_{\text{tel}}$ is a Merkle-chain-style
+accumulator, $\mathrm{PCR}_{\text{tel}} \gets
+H(\mathrm{PCR}_{\text{tel}}\,\|\,H(\text{window}))$, extended once per
+telemetry window read. Any window substituted, suppressed, or reordered
+after session $i$'s quote changes the accumulator's input sequence,
+which -- by the collision resistance of $H$ -- changes
+$\mathrm{PCR}_{\text{tel}}$'s value with overwhelming probability.
+Session $i{+}1$'s quote covers the current $\mathrm{PCR}_{\text{tel}}$, so
+the verifier observes the mismatch at that quote, at the latest. $\square$
+
+This bounds exposure to one session's worth of telemetry ($T_{\text{window}}$
+seconds), not to zero: Lemma 1 is a claim about \emph{when} tampering
+becomes detectable, not that it is detected instantaneously, and we do not
+overstate it as such. It is the formal counterpart of the empirical
+$100\%$ PCR-tamper detection rate in \S\ref{sec:evaluation} -- that
+result shows detection happens; this lemma is why it must, and by when.
+
+The policy's threshold selection is a cost-sensitive minimisation, stated
+precisely so it is optimisable rather than left implicit:
+\begin{equation}
+\label{eq:cost}
+\resizebox{0.9\linewidth}{!}{$\displaystyle
+\Theta^\star = \arg\min_{\Theta} \; \mathbb{E}\big[\,c_{\text{FN}}\,\mathbf{1}[\text{miss}] + c_{\text{FP}}\,\mathbf{1}[\text{over-contain}] + c_{\text{esc}}\,\mathbf{1}[\text{escalate}]\,\big]
+$}
+\end{equation}
+with $(c_{\text{FN}},c_{\text{FP}},c_{\text{esc}})=(10,3,1)$ throughout
+this paper: a missed ransomware session costs more than unnecessary
+containment, which costs more than escalation. Unlike Proposition 1,
+Equation~\eqref{eq:cost} is not an invariant -- it is exactly the
+objective the baseline comparison in \S\ref{sec:evaluation} evaluates our
+policy against, and where our policy's minimiser under
+Equation~\eqref{eq:cost} is shown not to be competitive with a directly
+learned one.
+
+Neither Proposition 1 nor Lemma 1 depends on $\Theta$'s specific values --
+that is the point: everything about \emph{which} thresholds Equation~\eqref{eq:cost}
+selects is a tuned, revisitable operating point, evaluated empirically; the
+attestation-gated denial and the one-session TOCTOU bound are not.
 
 \section{Implementation}
 \subsection{Real Attestation via swtpm/tpm2-tools}

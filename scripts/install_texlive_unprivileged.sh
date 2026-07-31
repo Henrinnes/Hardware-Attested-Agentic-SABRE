@@ -32,7 +32,7 @@ fi
 
 PREFIX="${1:-$DEFAULT_PREFIX}"
 PACKAGES=(
-  fonts-lmodern libapache-pom-java libcommons-parent-java libcommons-logging-java
+  fonts-lmodern lmodern libapache-pom-java libcommons-parent-java libcommons-logging-java
   libpotrace0 libptexenc1 libteckit0 libtexlua53-5 libzzip-0-13t64 tex-common
   preview-latex-style t1utils texlive-binaries texlive-base
   texlive-fonts-recommended texlive-latex-base libfontbox-java libpdfbox-java
@@ -56,6 +56,13 @@ echo "Removing broken symlinks that normally point at Debian-maintainer-script"
 echo "output we skipped (/var/lib/texmf/...) ..."
 find "$PREFIX" -xtype l -delete
 
+echo "Folding non-texlive-tree packages (e.g. lmodern.sty ships under"
+echo "/usr/share/texmf, not /usr/share/texlive/texmf-dist) into the tree"
+echo "kpathsea actually searches ..."
+if [[ -d "$PREFIX/usr/share/texmf" ]]; then
+  cp -rn "$PREFIX/usr/share/texmf/." "$PREFIX/usr/share/texlive/texmf-dist/" 2>/dev/null || true
+fi
+
 echo "Building the kpathsea filename database (mktexlsr) ..."
 eval "$("$0" --env "$PREFIX")"
 perl "$PREFIX/usr/share/texlive/texmf-dist/scripts/texlive/mktexlsr.pl" \
@@ -64,6 +71,16 @@ perl "$PREFIX/usr/share/texlive/texmf-dist/scripts/texlive/mktexlsr.pl" \
 echo "Aggregating fmtutil.cnf fragments (normally done by tex-common's postinst) ..."
 mkdir -p "$PREFIX/my-config"
 cat "$PREFIX"/var/lib/tex-common/fmtutil-cnf/texlive/*.cnf > "$PREFIX/my-config/fmtutil.cnf"
+
+echo "Aggregating updmap.cfg fragments the same way (font map registration,"
+echo "e.g. lmodern's Map lm.map -- otherwise pdftex falls back to unscalable"
+echo "Metafont bitmap fonts for lmmi/lmsy/etc and fails on font expansion) ..."
+cat "$PREFIX/usr/share/texlive/texmf-dist/web2c/updmap-hdr.cfg" \
+    "$PREFIX"/var/lib/tex-common/fontmap-cfg/texlive/*.cfg \
+    "$PREFIX"/var/lib/tex-common/fontmap-cfg/texmf/*.cfg \
+    > "$PREFIX/my-config/updmap.cfg"
+perl "$PREFIX/usr/share/texlive/texmf-dist/scripts/texlive/updmap.pl" -sys \
+  --cnffile "$PREFIX/my-config/updmap.cfg"
 
 echo "Building the pdflatex format file ..."
 mkdir -p "$PREFIX/texmf-var/web2c"
