@@ -180,6 +180,7 @@ discrepancy. We evaluate detection delay for this scenario in
 \S\ref{sec:evaluation} (TODO once Implementation lands).
 
 \section{Design}
+\label{sec:design}
 
 \subsection{Zero Trust Fusion Architecture}
 Two independent evidence paths feed the policy engine: an untrusted,
@@ -365,6 +366,25 @@ itself. We view learning the joint risk-uncertainty decision boundary
 directly, while preserving the attestation-gated \textsc{DenyKey} invariant
 untouched (\S\ref{sec:evaluation} confirms this holds regardless), as the
 most concrete next step this comparison points to.
+
+This structural gap is not only a property of our own design choice --
+independent, corroborating evidence for it already exists in the base
+framework we build on. We consume Agentic SABRE's score-pool contract
+unmodified, but our Zero Trust policy's \textsc{Escalate} rule
+(\S\ref{sec:design}) is a genuine redesign of, not a continuation of, its
+own triage logic. Agentic SABRE's own hand-tuned policy escalates on
+$p\geq\tau$ \emph{or} $\sigma>\kappa$ -- either signal alone triggers it,
+with an escalation threshold ($\tau{=}0.396$) set far below its separate
+auto-contain threshold ($\tau_{\text{high}}{=}0.905$) -- and reports a
+$52.8\%$ escalation rate under this rule on its own validation population.
+That is: the base framework's own already-tuned triage rule was, by
+construction, closer in shape to the single-ambiguity-region behaviour our
+learned baselines independently rediscover than the attestation-integrated
+AND-conjunction we redesigned it into. We introduced the conjunction
+deliberately, to make \textsc{Escalate} mean ``both signals agree
+something is wrong,'' not ``either one is unsure'' -- a reasonable design
+goal in isolation, but this comparison is evidence that goal came at a real
+cost in real-data triage effectiveness, not a hypothetical one.
 
 \subsection{Robustness and Latency}
 % TODO. Latency section can now report REAL attestation round-trip cost
