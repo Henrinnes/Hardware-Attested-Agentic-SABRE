@@ -202,7 +202,9 @@ checked below. The state is $s=(r,u,a,c)$; writing $\rho(r)\in\{\textsc{Low},
 for the bucketed risk/uncertainty levels against thresholds
 $\Theta=(\tau_{\text{med}},\tau_{\text{high}},\kappa)$, the policy
 $\pi_\Theta(r,u,a,c)$ is:
-\[
+\begin{equation}
+\label{eq:policy}
+\resizebox{0.9\linewidth}{!}{$\displaystyle
 \pi_\Theta =
 \begin{cases}
 \{\textsc{Allow}\} & a{=}1,\rho{=}\textsc{Low},\upsilon{=}\textsc{Low} \\
@@ -214,7 +216,8 @@ $\pi_\Theta(r,u,a,c)$ is:
 \{\textsc{DenyKey},\textsc{Isolate},\textsc{Escalate}\} & a{=}0,\rho{=}\textsc{High},\upsilon{=}\textsc{High} \\
 \{\textsc{DenyKey}\} & a{=}0,\text{otherwise}
 \end{cases}
-\]
+$}
+\end{equation}
 Every $a{=}0$ branch contains \textsc{DenyKey}, independent of $r,u,c$: a
 failed attestation overrides risk-based reasoning by construction, not
 merely on the samples tested. This is the property our real-data
