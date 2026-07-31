@@ -1,0 +1,15 @@
+attestation_passed,class,n,actions,count,rate
+True,benign,5768,allow,2587,0.4485090152565881
+True,benign,5768,escalate,25,0.004334257975034674
+True,benign,5768,monitor,2449,0.42458391123439665
+True,benign,5768,quarantine,707,0.12257281553398058
+True,ransomware,5836,allow,1051,0.18008910212474297
+True,ransomware,5836,escalate,50,0.008567511994516792
+True,ransomware,5836,monitor,2740,0.4694996572995202
+True,ransomware,5836,quarantine,1995,0.34184372858122003
+False,benign,5768,deny_key,5036,0.8730929264909847
+False,benign,5768,deny_key+escalate+isolate,25,0.004334257975034674
+False,benign,5768,deny_key+isolate,707,0.12257281553398058
+False,ransomware,5836,deny_key,3791,0.6495887594242632
+False,ransomware,5836,deny_key+escalate+isolate,50,0.008567511994516792
+False,ransomware,5836,deny_key+isolate,1995,0.34184372858122003

@@ -1,0 +1,12 @@
+metric,value
+n_test_windows,11604
+n_flips,0
+flip_rate,0.0
+placeholder_action[allow],3617
+placeholder_action[escalate],564
+placeholder_action[monitor],4582
+placeholder_action[quarantine],2841
+real_conformal_action[allow],3617
+real_conformal_action[escalate],564
+real_conformal_action[monitor],4582
+real_conformal_action[quarantine],2841

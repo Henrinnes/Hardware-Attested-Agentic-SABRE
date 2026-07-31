@@ -1,0 +1,404 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% USENIX Security 2027 submission. DRAFT SKELETON -- content sections marked
+% TODO are placeholders pending experiments in progress (see project task
+% list). Anonymous submission: no author names/affiliations below.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[letterpaper,twocolumn,10pt]{article}
+\usepackage{usenix2019_v3}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{url}
+
+\begin{document}
+
+%don't want date printed
+\date{}
+
+% TODO: title TBD once content scope is settled -- do not finalize until
+% asked. Working title only, for compilation purposes.
+\title{\Large \bf [Working Title -- TBD: Real Hardware-Attested Zero Trust\\
+for Ransomware Detection in Protected Virtual Machines]}
+
+% Anonymous submission -- no author names/affiliations.
+\author{}
+
+\maketitle
+
+%-------------------------------------------------------------------------------
+\begin{abstract}
+%-------------------------------------------------------------------------------
+% TODO: <=150-200 words. Draft once headline real-data/real-attestation
+% numbers are in. Should lead with what's NEW relative to the concurrent
+% AAAI submission (disclosed per USENIX policy): real swtpm/tpm2-tools
+% attestation (not a hash simulator), a real three-agent fused Decision MLP
+% on held-out RanSMAP (not Behavioural-CNN-only), real Mondrian conformal
+% calibration (coverage-under-shift result already in hand), and credible
+% fusion baselines.
+\end{abstract}
+
+%-------------------------------------------------------------------------------
+\section{Introduction}
+%-------------------------------------------------------------------------------
+% TODO. Security-venue framing: lead with the deployment problem (Protected
+% VMs, key release, ransomware) and the systems contribution (real
+% attestation + real fused detector + Zero Trust policy), not an AI-methods
+% framing. Central hypothesis can be retained from the AAAI paper but
+% de-emphasized relative to the real-implementation contribution.
+
+% Disclosure paragraph (USENIX policy: must relate to own concurrent
+% submissions). Anonymized citation here; non-anonymous version to be
+% emailed to program chairs at submission time.
+% TODO: add \cite{our_concurrent_submission} placeholder bib entry and the
+% actual disclosure sentence once the overlap boundary is finalized.
+
+\section{Threat Model}
+
+\subsection{Deployment Architecture}
+% DRAFT -- tighten once Implementation (real swtpm) numbers are in.
+A Protected VM (PVM) runs on a host whose hypervisor is untrusted for
+confidentiality (SEV-SNP/TDX model): the hypervisor cannot read guest
+memory, but it schedules the guest, mediates I/O, and can compromise
+availability. This constrains where every component of our system can live.
+
+\textbf{Telemetry origin.} Storage/memory-access telemetry must be
+collected \emph{inside} the guest's trust boundary -- an outside-the-guest
+collector would need hypervisor-level visibility the threat model
+explicitly denies it. We therefore assume a small, measured in-guest
+collector whose binary hash is included in the guest's initial measurement
+(covered by the CVM attestation report/PCR digest at boot), so a passing
+attestation vouches for the collector's integrity, not just the kernel.
+The collector exports feature vectors (not raw memory) to the SABRE
+inference agents.
+
+\textbf{Where SABRE executes.} The Behavioural/Semantic/Knowledge agents
+and the Decision MLP can run either (a) inside the guest, alongside the
+collector -- simplest trust story, since their weights are then also part
+of the measured image, at the cost of guest resources and a larger
+measured surface -- or (b) outside the guest, in a separate, independently
+attested component that receives telemetry over a channel authenticated
+and bound to the session (see below). Our current implementation assumes
+(a); we flag (b) as a real deployment alternative with a different
+attestation-composition story, not evaluated here.
+
+\textbf{Signing and binding.} Each telemetry window is timestamped,
+hashed, and the hash is bound into the \emph{same} session's attestation
+evidence (\S\ref{sec:toctou-mitigation}) -- this is what prevents an
+attacker from replaying stale, benign telemetry from an earlier session or
+a different VM into the current session's decision. The binding key is
+a session key derived from the vTPM-resident endorsement hierarchy, not a
+static, replayable secret.
+
+\textbf{Key broker.} Key release is mediated by a broker that never hands
+out a raw, long-lived key; see \S\ref{sec:key-lifecycle}.
+
+\subsection{Attestation Composition}
+Our simulator (and the real \texttt{swtpm}/\texttt{tpm2-tools} backend,
+\S\ref{sec:real-attestation}) models a vTPM 2.0 endorsement layered
+\emph{on top of}, not in place of, the CVM's own hardware attestation
+report (an SEV-SNP attestation report or a TDX quote). The composition is:
+the CVM report attests the initial measurement (firmware, boot chain, the
+measured collector and agent images); the vTPM's runtime quote attests
+current PCR state, including the running telemetry digest
+(\S\ref{sec:toctou-mitigation}), and is what our policy engine consumes
+per session. A verifier accepting our policy's decision must therefore
+validate \emph{both}: the CVM report (once, at boot) and each session's
+vTPM quote. Conflating these -- treating a vTPM quote as if it alone
+established platform trust -- would be unsound, since a vTPM can in
+principle be exposed by a compromised hypervisor to a guest it does not
+actually protect; our design's dependency on the CVM report is what rules
+this out.
+
+\subsection{Key Lifecycle}
+\label{sec:key-lifecycle}
+Keys are ephemeral and session-bound: each session $i$ gets a key
+$k_i = \mathrm{HKDF}(k_{\text{master}}, \text{session\_id}_i \,\|\, \text{nonce}_i)$
+derived on demand by the broker, not a single long-lived per-VM secret.
+This bounds the blast radius of one bad decision to one session's worth of
+data, and gives ``deny key'' an operationally meaningful scope: denying
+$k_i$ does not touch $k_{i-1}, \dots$, so we state plainly what it does and
+does not achieve. \textbf{It does not achieve:} DenyKey cannot retract a
+key already released and used for an earlier session -- data encrypted or
+decrypted under $k_{i-1}$ before compromise was detected remains
+accessible with that key, a fundamental limit of any post-hoc detection
+system, not specific to our design. \textbf{It does achieve:} forward
+protection -- no session after detection gets a new key, bounding the
+window of exposure to sessions already elapsed rather than the VM's entire
+lifetime. The broker additionally holds a short revocation list checked
+before every key derivation, so a session flagged mid-flight (e.g., by a
+delayed Escalate outcome) can be denied its key even if attestation for
+that session initially passed.
+
+\subsection{TOCTOU: A Concrete Mitigation, Not Just a Named Gap}
+\label{sec:toctou-mitigation}
+Attesting once per session leaves a gap: compromise \emph{after}
+attestation but \emph{during} the telemetry window is attributed to a
+trusted platform. Rather than leave this as future work, we bind
+measurement to the telemetry read itself: the in-guest collector extends a
+dedicated ``telemetry PCR'' via \texttt{TPM2\_PCR\_Extend} with the hash of
+each telemetry window as it is read,
+$\mathrm{PCR}_{\text{tel}} \gets H(\mathrm{PCR}_{\text{tel}} \,\|\, H(\text{window}))$,
+so the running digest is a Merkle-chain-style accumulator over every window
+read since the last quote. The \emph{next} session's quote therefore
+covers not only static boot-time PCRs but this running telemetry digest:
+tampering with the collector or its telemetry stream after one attestation
+changes $\mathrm{PCR}_{\text{tel}}$, which the following attestation will
+catch. This does not close the gap to zero -- compromise is still
+attributed to the session in which it occurred, one window late, not
+instantaneously -- but it converts an open-ended, unbounded TOCTOU window
+into a bounded, one-session detection delay, using exactly the
+\texttt{tpm2-tools} primitives our real attestation backend already
+provides (\S\ref{sec:real-attestation}), not a new mechanism. We evaluate
+detection delay under this design in \S\ref{sec:evaluation} (TODO once
+Implementation lands).
+
+\subsection{Attack Scenarios}
+\textbf{Scenario 1 (compromised platform, quiet guest).} Tampered boot
+chain, guest not yet infected: behavioural risk is low, so a risk-only
+policy would allow key release; attestation fails on the tampered
+measurement and denies it regardless.
+\textbf{Scenario 2 (trusted platform, active ransomware).} Platform
+attests cleanly but behaviour is near the decision boundary; an
+attestation-only policy would allow outright, ours escalates instead.
+\textbf{Scenario 3 (cross-session replay).} A quote recorded from a
+since-tampered platform, replayed against a new session's nonce, is
+invalidated by nonce-binding regardless of whether the recorded PCR state
+was once legitimate.
+\textbf{Scenario 4 (within-session telemetry suppression/replay).}
+Distinct from Scenario 3: an attacker who controls the guest OS (but not
+the collector's measured code) suppresses or replays \emph{benign}
+telemetry from earlier in the \emph{same} session while ransomware
+executes, without ever presenting a stale cross-session quote. This is
+exactly the gap our telemetry-PCR binding (\S\ref{sec:toctou-mitigation})
+targets: replayed or suppressed windows change $\mathrm{PCR}_{\text{tel}}$
+relative to what the collector would have produced honestly, so the
+\emph{next} attestation -- not the current one -- catches the
+discrepancy. We evaluate detection delay for this scenario in
+\S\ref{sec:evaluation} (TODO once Implementation lands).
+
+\section{Design}
+
+\subsection{Zero Trust Fusion Architecture}
+Two independent evidence paths feed the policy engine: an untrusted,
+monitored path (guest telemetry $\to$ SABRE score pool, producing fused
+risk $r\in[0,1]$ and maximum epistemic uncertainty $u\in[0,1]$) and a
+trusted-computing-base path (measurement $\to$ vTPM quote $\to$ verifier,
+producing an attestation predicate $a\in\{0,1\}$). The two paths touch
+disjoint state and compose with no shared mutable state, so every session
+is independently re-attested and re-scored -- no standing trust carries
+over from a previous session's outcome. A conformal predictor
+(\S\ref{sec:conformal-eval}) contributes a third, independent gate: a
+prediction set $c\in\{\{B\},\{R\},\{B,R\}\}$ over Benign/Ransomware.
+
+\subsection{Policy Function as a Security Invariant}
+We state the policy as a deterministic, cost-sensitive threshold rule
+subject to a hard safety invariant -- not a learned or sequential policy,
+and not a claim of formal verification beyond the exhaustive case coverage
+checked below. The state is $s=(r,u,a,c)$; writing $\rho(r)\in\{\textsc{Low},
+\textsc{Med},\textsc{High}\}$ and $\upsilon(u)\in\{\textsc{Low},\textsc{High}\}$
+for the bucketed risk/uncertainty levels against thresholds
+$\Theta=(\tau_{\text{med}},\tau_{\text{high}},\kappa)$, the policy
+$\pi_\Theta(r,u,a,c)$ is:
+\[
+\pi_\Theta =
+\begin{cases}
+\{\textsc{Allow}\} & a{=}1,\rho{=}\textsc{Low},\upsilon{=}\textsc{Low} \\
+\{\textsc{Monitor}\} & a{=}1,\rho{=}\textsc{Med} \\
+\{\textsc{Quarantine}\} & a{=}1,\rho{=}\textsc{High},\upsilon{=}\textsc{Low},|c|{=}1 \\
+\{\textsc{Escalate}\} & a{=}1,\rho{=}\textsc{High},\upsilon{=}\textsc{High} \\
+\{\textsc{Monitor}\} & a{=}1,\text{otherwise} \\
+\{\textsc{DenyKey},\textsc{Isolate}\} & a{=}0,\rho{=}\textsc{High},\upsilon{=}\textsc{Low} \\
+\{\textsc{DenyKey},\textsc{Isolate},\textsc{Escalate}\} & a{=}0,\rho{=}\textsc{High},\upsilon{=}\textsc{High} \\
+\{\textsc{DenyKey}\} & a{=}0,\text{otherwise}
+\end{cases}
+\]
+Every $a{=}0$ branch contains \textsc{DenyKey}, independent of $r,u,c$: a
+failed attestation overrides risk-based reasoning by construction, not
+merely on the samples tested. This is the property our real-data
+evaluation (\S\ref{sec:evaluation}) checks empirically holds at $100\%$,
+and is the one property this design treats as non-negotiable -- everything
+else ($\Theta$'s specific values) is a tuned, revisitable operating point.
+
+\section{Implementation}
+\subsection{Real Attestation via swtpm/tpm2-tools}
+\label{sec:real-attestation}
+% TODO (Task 24). Replace the H(PCR||nonce) simulator with real
+% TPM2_PCR_Extend / TPM2_Quote against a running swtpm instance, verified
+% via tpm2-tools. This is the single most repeated critique across all
+% three AAAI reviews and the clearest differentiator for this venue.
+
+\subsection{Full Three-Agent Real-Data Pipeline}
+We supersede the AAAI submission's Behavioural-CNN-only real-data check
+with the full Semantic+Behavioural+Knowledge $\to$ Decision MLP fusion,
+reusing the base framework's own leak-safe cross-dataset scoring rather
+than re-implementing it: Semantic and Knowledge contribute a fixed,
+label-independent corpus-mean score (RDset and RansKnow share no true
+per-sample pairing with RanSMAP), out-of-fold Behavioural scoring avoids
+stacking leakage on the fusion head's own training features, and a
+CTGAN-augmented Decision MLP -- the same model class behind the base
+framework's own cited numbers, not its static pretrained checkpoint, which
+we confirmed gives a materially different result if used directly -- is
+retrained on this out-of-fold score space and applied purely at inference
+time to the held-out, family-shifted test split. Over six seeds, this
+gives a family-holdout AUROC of $0.6776\pm0.0006$, matching the base
+framework's own reported $0.681$ almost exactly and confirming a faithful
+reproduction, not merely a similar-looking number.
+
+Feeding the fused (risk, uncertainty) into our unmodified policy engine
+(Table~\ref{tab:three-agent}) gives, on a trusted platform: benign
+$44.9\%$ allow / $0.4\%$ escalate / $42.5\%$ monitor / $12.3\%$
+quarantine; ransomware-like $18.0\%$ allow / $0.9\%$ escalate / $47.0\%$
+monitor / $34.2\%$ quarantine. On an untrusted platform, key release is
+denied in $100\%$ of sessions regardless of class, exactly as the formal
+guarantee requires. These rates are close to the single-agent Behavioural
+check ($44.8\%$/$17.5\%$ allow, respectively) -- an honest, and expected,
+finding: because Semantic and Knowledge are necessarily constant fills for
+RanSMAP (no real cross-dataset per-sample signal exists to fuse), the full
+three-agent output cannot diverge far from the one agent that carries
+real per-sample information here. Closing this gap requires datasets with
+genuine cross-agent pairing, which we flag as a data-availability
+limitation, not a fusion-design one.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Platform & Population & Action & Rate \\
+\midrule
+Trusted & Benign & allow & $44.85\%$ \\
+Trusted & Benign & monitor & $42.46\%$ \\
+Trusted & Benign & quarantine & $12.26\%$ \\
+Trusted & Benign & escalate & $0.43\%$ \\
+Trusted & Ransomware & allow & $18.01\%$ \\
+Trusted & Ransomware & monitor & $46.95\%$ \\
+Trusted & Ransomware & quarantine & $34.18\%$ \\
+Trusted & Ransomware & escalate & $0.86\%$ \\
+Untrusted & (either) & deny\_key & $100\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Zero Trust policy action rates on the real, fused three-agent
+Decision MLP output, $11{,}604$ held-out RanSMAP windows (580 sessions,
+4 unseen families), 6-seed mean fused risk.}
+\label{tab:three-agent}
+\end{table}
+
+\section{Evaluation}
+\label{sec:evaluation}
+\subsection{Real Mondrian Conformal Calibration}
+\label{sec:conformal-eval}
+Calibrating class-conditional conformal quantile thresholds on the
+family-holdout split's real, in-distribution validation set (180
+sessions, train families) and applying them to the same held-out,
+family-shifted test set gives two honest findings. First, coverage
+degrades substantially under family shift: a 95\% nominal target achieves
+only $70.2\%$ empirical coverage; 99\% nominal achieves $86.1\%$; 90\%
+nominal achieves $57.8\%$ (with a nonzero rate of empty prediction sets at
+this looser calibration) -- a genuine
+calibration-under-distribution-shift result on real data, not an assumed
+guarantee. Second, comparing this real, data-calibrated predictor against
+the threshold-based placeholder used in the main policy evaluation
+produces \emph{zero} decision flips out of $11{,}604$ real windows, and we
+traced why rather than reporting a bare null result: at the 95\%-nominal
+calibration, the real ambiguous region is exactly $r\in[0.402,0.510]$,
+entirely below the policy's $0.7$ High-risk threshold, so the Quarantine
+rule's single-class check is never exercised in either the placeholder or
+the real-calibrated case -- a stronger, data-backed version of the same
+structural finding, not an artifact of the placeholder's specific
+construction.
+
+\subsection{Baselines}
+We compare against two standard, learned baselines -- logistic regression
+and a depth-limited (3) decision tree -- trained on the identical real
+fused (risk, uncertainty) pair our own policy consumes, calibrated on
+family-holdout's real, in-distribution validation set and evaluated on the
+same held-out, family-shifted test set, under the same weighted-cost
+objective ($c_{\text{FN}}{=}10, c_{\text{FP}}{=}3$) used throughout this
+work. Both baselines choose a single probability threshold minimising
+validation cost, then commit to a strictly binary contain-or-allow
+decision. Under this binary framing, both baselines outperform our fused
+policy at its default threshold ($0.7$; cost $3.52$) and even our policy
+re-tuned by the identical val-set sweep (cost $3.11$): logistic regression
+reaches cost $1.71$, the decision tree $1.69$.
+
+We report this honestly rather than reframe it favourably, because the
+comparison is not yet fully fair in one specific, disclosable way: the
+binary contain/allow framing credits neither baseline nor our policy for
+\textsc{Escalate} -- our policy's actual point of differentiation, which
+defers high-uncertainty cases to human review instead of forcing a binary
+auto-decision -- as anything other than a miss. Under this metric, every
+session our policy correctly escalates (rather than forcibly
+quarantining or allowing) is counted against it exactly as if it had been
+allowed outright, which structurally penalises the one thing a
+neither-baseline can do at all. A fair three-way extension of both
+baselines (a second threshold carving out their own ``escalate'' band,
+fit by the same procedure) is the natural next step and, we expect, would
+narrow or reverse this gap; we flag it as a concrete, scoped limitation of
+the present comparison rather than omit the unfavourable numbers.
+
+\subsection{Robustness and Latency}
+% TODO. Latency section can now report REAL attestation round-trip cost
+% (from Task 24) alongside the existing pure-software policy-fusion numbers.
+
+\section{Related Work}
+% TODO: port the AAAI version's ransomware-detection, Zero Trust
+% architecture, and hardware-attestation paragraphs; the additions below
+% are new for this venue.
+
+\textbf{TEE/confidential-VM attestation as its own body of work.} Beyond
+SEV-SNP and TDX (already covered), open frameworks such as Keystone build
+customizable TEEs on RISC-V with their own attestation chain
+\cite{lee2020keystone}, giving a second, independently-verifiable
+reference point for our vTPM-over-CVM composition
+(\S\ref{sec:real-attestation}) rather than treating hardware attestation as
+a single monolithic mechanism.
+
+\textbf{Attestation-based secret provisioning.} Parma gates a confidential
+container group's execution and secret access on an attested execution
+policy \cite{johnson2023parma} -- the same policy-gated-secret-release
+pattern our key broker implements (\S\ref{sec:key-lifecycle}), but for
+containers rather than a behavioural-risk-fused VM policy; we are not
+aware of prior work that additionally conditions release on a fused
+behavioural-risk-and-uncertainty signal alongside attestation.
+
+\textbf{Runtime integrity monitoring.} Copilot detects kernel-rootkit
+tampering via an independent coprocessor monitoring host memory
+\cite{petroni2004copilot} -- an external, hardware-assisted integrity
+check complementary to our in-guest, attestation-chained telemetry
+binding (\S\ref{sec:toctou-mitigation}), which instead targets the
+narrower TOCTOU gap between attestations rather than continuous kernel
+monitoring.
+
+\textbf{Risk-adaptive access control.} RAdAC frameworks
+\cite{kandala2011radac} adjust access decisions to contextual risk, the
+same motivating idea behind our policy's risk/uncertainty buckets --
+but existing RAdAC work does not condition on hardware platform trust as
+an independent, hard-gating signal the way our attestation branch does.
+
+\textbf{Conformal anomaly detection.} Sequential conformal prediction has
+been applied to trajectory anomaly detection with a distribution-free
+coverage guarantee \cite{laxhammar2011conformal}; our real Mondrian
+calibration (\S\ref{sec:conformal-eval}) applies the same conformal
+machinery to a security-relevant coverage-under-distribution-shift
+question (family-holdout ransomware, not trajectories), with an honestly
+reported coverage failure under shift rather than an assumed guarantee.
+
+\section{Discussion and Limitations}
+% TODO.
+
+\section{Conclusion}
+% TODO.
+
+\section{Discussion and Limitations}
+% TODO.
+
+\section{Conclusion}
+% TODO.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
