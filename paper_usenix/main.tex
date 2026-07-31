@@ -229,10 +229,37 @@ else ($\Theta$'s specific values) is a tuned, revisitable operating point.
 \section{Implementation}
 \subsection{Real Attestation via swtpm/tpm2-tools}
 \label{sec:real-attestation}
-% TODO (Task 24). Replace the H(PCR||nonce) simulator with real
-% TPM2_PCR_Extend / TPM2_Quote against a running swtpm instance, verified
-% via tpm2-tools. This is the single most repeated critique across all
-% three AAAI reviews and the clearest differentiator for this venue.
+We replace the earlier pure-software simulator's $\mathrm{quote} =
+H(\mathrm{PCR}\,\|\,\mathrm{nonce})$ stand-in with a real TPM 2.0 command
+sequence against a live \texttt{swtpm} instance, verified via
+\texttt{tpm2-tools}: a real attestation key (AK) is created once under the
+TPM's owner hierarchy (\texttt{TPM2\_CreatePrimary}, \texttt{TPM2\_Create},
+\texttt{TPM2\_Load}); each measurement extends a real PCR bank
+(\texttt{TPM2\_PCR\_Extend}); each session's evidence is a real,
+RSA-signed \texttt{TPM2\_Quote} over the current PCR digest and a fresh
+nonce; verification is independent signature and nonce checking
+(\texttt{tpm2\_checkquote}) plus a PCR-value comparison against the
+trusted baseline. No TPM protocol logic is reimplemented -- every
+operation is a subprocess call to the real \texttt{tpm2-tools} CLI, so
+correctness rests on that independently-audited implementation, not on
+us. This directly answers the single most repeated critique across all
+three AAAI reviews: attestation cost and behaviour are no longer asserted
+from a two-hash toy model but measured against a real TPM command
+sequence.
+
+One implementation detail is worth recording because it cost real
+debugging time and would silently recur for anyone reusing this pattern:
+\texttt{tpm2\_create} reloads its parent key's context internally to
+derive a child key, and does not flush it afterward. Repeated
+create/load cycles therefore silently exhaust the TPM's small (here,
+3-slot) transient object memory, failing with
+\texttt{TPM\_RC\_OBJECT\_MEMORY} on a later, unrelated command -- an error
+that does not obviously point back to the real cause. Every operation in
+our backend explicitly flushes transient handles before returning to
+avoid this.
+
+We validated the real backend rather than assert it behaves like the
+simulator (\S\ref{sec:evaluation}).
 
 \subsection{Full Three-Agent Real-Data Pipeline}
 We supersede the AAAI submission's Behavioural-CNN-only real-data check
@@ -387,8 +414,30 @@ goal in isolation, but this comparison is evidence that goal came at a real
 cost in real-data triage effectiveness, not a hypothetical one.
 
 \subsection{Robustness and Latency}
-% TODO. Latency section can now report REAL attestation round-trip cost
-% (from Task 24) alongside the existing pure-software policy-fusion numbers.
+Against the real backend (\S\ref{sec:real-attestation}), not the
+simulator: a quote recorded from a genuine session, replayed against a
+fresh nonce, is rejected in $100\%$ of $20$ trials -- caught on nonce
+mismatch alone, before the signature is even checked. Tampering a PCR
+(extending an unexpected measurement) after a quote was taken but before
+verification is caught in $100\%$ of $20$ trials, against the originally
+expected PCR value. Both match the simulator's own $100\%$ figures
+reported earlier in this project's development, now confirmed against a
+real TPM command sequence rather than assumed to transfer.
+
+Real TPM2\_Quote-plus-verify round-trip latency, measured over $50$
+trials via subprocess-per-operation \texttt{tpm2-tools} CLI calls (a
+realistic integration pattern, not a micro-optimised persistent-session
+one): median $127.7\,\text{ms}$, mean $125.8\,\text{ms}$, p95
+$195.1\,\text{ms}$, p99 $199.1\,\text{ms}$. This is roughly four orders of
+magnitude above the pure-software policy-fusion latency ($19.7\,\mu$s
+median, measured separately) and is dominated by process-spawn and
+TCP-socket overhead per CLI invocation, not by TPM computation itself; a
+persistent TSS2 session would very likely be substantially faster, which
+we flag as an open measurement rather than claim. What this number does
+establish is the one this paper previously could only estimate from a
+citation: real attestation cost is not negligible relative to policy-fusion
+cost, and any deployment latency budget must account for it explicitly
+rather than assume it away.
 
 \section{Related Work}
 % TODO: port the AAAI version's ransomware-detection, Zero Trust
