@@ -485,9 +485,53 @@ cost, and any deployment latency budget must account for it explicitly
 rather than assume it away.
 
 \section{Related Work}
-% TODO: port the AAAI version's ransomware-detection, Zero Trust
-% architecture, and hardware-attestation paragraphs; the additions below
-% are new for this venue.
+
+\textbf{Behavioural ransomware detection.} Ransomware detection has been
+surveyed extensively \cite{oz2022survey}, with recent work favouring
+runtime, telemetry-based detectors over static signatures.
+Storage/memory-access datasets such as RanSMAP \cite{hirano2025ransmap}
+and PE-metadata corpora \cite{mathur2020ransomware,kabuye2025access}
+enable this directly. A two-agent, uncertainty-aware framework via Monte
+Carlo Dropout \cite{gal2016dropout,kabuye2026sabre} was extended to three
+agents -- adding a Knowledge agent \cite{kabuye2026ransknow}, a calibrated
+Decision MLP, and a Bayesian-tuned triage policy \cite{anontifs2026}. We
+consume this three-agent score-pool contract (fused risk probability,
+maximum uncertainty), unmodified, and evaluate it -- for the first time
+with all three agents together, on real data -- in
+\S\ref{sec:evaluation}.
+
+\textbf{Zero Trust architectures.} NIST SP 800-207 \cite{rose2020zerotrust}
+formalises Zero Trust as continuous, per-session trust evaluation rather
+than perimeter-based access control. We instantiate this directly: every
+session is re-attested and re-scored, and a passing attestation confers no
+trust on the next session.
+
+\textbf{Hardware attestation and protected VMs.} TPM 2.0
+\cite{tcg2019tpm} defines the measure/quote/seal primitives our real
+backend (\S\ref{sec:real-attestation}) exercises through the genuine
+protocol; Parno \cite{parno2008bootstrapping} formalises the bootstrapping
+problem our threat model inherits -- measurement completeness and
+baseline correctness are assumptions outside the protocol.
+Virtualising the TPM \cite{berger2006vtpm} extends this to many
+co-located VMs, the setting our real backend targets. AMD SEV-SNP
+\cite{amd2020sevsnp} and Intel TDX \cite{intel2022tdx} extend whole-VM
+confidentiality/integrity further, reducing hypervisor visibility -- the
+tension motivating in-boundary telemetry over externally inspected memory,
+and the composition question \S\ref{sec:real-attestation} answers
+explicitly rather than leaves implicit.
+
+\textbf{Conformal prediction as a safety gate.} Conformal prediction
+\cite{vovk2005conformal} gives prediction sets with a distribution-free
+coverage guarantee rather than a point estimate; we use its
+single-class-versus-ambiguous distinction as an independent gate alongside
+risk and uncertainty, calibrated for real on real data
+(\S\ref{sec:conformal-eval}) rather than left as a threshold-based
+placeholder.
+
+\textbf{ML and confidential computing.} Work on running ML \emph{inside}
+confidential-computing boundaries \cite{mo2024mlcc} is complementary: it
+secures ML execution inside a TEE/PVM, whereas we fuse an ML detector's
+\emph{output} with attestation status; combining both is future work.
 
 \textbf{TEE/confidential-VM attestation as its own body of work.} Beyond
 SEV-SNP and TDX (already covered), open frameworks such as Keystone build
@@ -526,6 +570,15 @@ calibration (\S\ref{sec:conformal-eval}) applies the same conformal
 machinery to a security-relevant coverage-under-distribution-shift
 question (family-holdout ransomware, not trajectories), with an honestly
 reported coverage failure under shift rather than an assumed guarantee.
+
+No prior work we are aware of fuses behavioural risk, epistemic
+uncertainty, hardware attestation, and conformal coverage into one policy
+for protected virtualised workloads, evaluated with a real attestation
+backend, a real fused detector, and real learned baselines rather than
+simulation throughout. We do not treat this gap as self-evidently a
+contribution -- the real-data evaluation in \S\ref{sec:evaluation}, not
+this list of adjacent literature, is what has to demonstrate the
+combination is necessary and that it works.
 
 \section{Discussion and Limitations}
 This work is more empirically grounded than a purely simulated study --
