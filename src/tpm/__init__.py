@@ -5,6 +5,12 @@ from .simulator import (
     AttestationResult,
     TPMSimulator,
 )
+from .real_attestation import (
+    RealQuote,
+    RealAttestationResult,
+    Tpm2ToolsBackend,
+    Tpm2ToolsError,
+)
 
 __all__ = [
     "PCRVector",
@@ -12,4 +18,8 @@ __all__ = [
     "Quote",
     "AttestationResult",
     "TPMSimulator",
+    "RealQuote",
+    "RealAttestationResult",
+    "Tpm2ToolsBackend",
+    "Tpm2ToolsError",
 ]
