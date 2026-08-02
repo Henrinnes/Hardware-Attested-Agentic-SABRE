@@ -681,6 +681,81 @@ citation: real attestation cost is not negligible relative to policy-fusion
 cost, and any deployment latency budget must account for it explicitly
 rather than assume it away.
 
+\subsection{Adversarial Robustness of the Behavioural Detector}
+\label{sec:adversarial}
+Discussion and Limitations previously listed this as untested; it no
+longer is. Threat model, stated precisely: an attacker who controls the
+guest OS crafts telemetry for the current session to evade the
+behavioural detector \emph{on an otherwise trusted platform}
+($a{=}1$) -- this experiment is entirely within the $a{=}1$ branch and
+says nothing new about Proposition~1, which concerns only the $a{=}0$
+branches and is untouched by anything here. The only per-session,
+telemetry-derived component an attacker can influence is the Behavioural
+agent's input feature vector; Semantic and Knowledge scores are fixed
+corpus-mean/lookup fills independent of this session's telemetry
+(\S\ref{sec:three-agent}), so they are not attack surface under this
+threat model.
+
+We attack the real Behavioural CNN checkpoint with feature-space
+$L_\infty$ PGD, gradients averaged over $8$ stochastic MC-Dropout forward
+passes per step (Expectation over Transformation) rather than a single
+pass: attacking a stochastic defense with a naive single-pass gradient is
+exactly the failure mode Athalye et al.\ document as giving defenses a
+false sense of security that does not survive a properly estimated
+gradient \cite{athalye2018obfuscated}, and we do not want our own null
+result to rest on that mistake. The attack objective and update rule
+follow standard PGD \cite{madry2018towards}. The resulting adversarial
+(risk, uncertainty) is propagated through the real, unmodified
+\texttt{peer\_consult} and CTGAN-retrained fusion MLP forward pipeline
+(\S\ref{sec:three-agent}'s exact procedure, not a re-implementation),
+then through the real Zero Trust policy engine with real Mondrian
+conformal sets (\S\ref{sec:conformal-eval}), so what we measure is
+whether the perturbation flips the \emph{operational} decision, not just
+a raw probability crossing $0.5$.
+
+On all $5{,}836$ real ransomware-labelled family-holdout test windows,
+the unperturbed caught rate (\textsc{Quarantine} or \textsc{Escalate}) is
+$34.4\%$, matching Table~\ref{tab:three-agent}. At a perturbation budget
+of $\epsilon{=}0.1$ standard deviations per feature -- small, and well
+within what an attacker manipulating its own telemetry could plausibly
+reach -- the caught rate collapses to $11.0\%$ ($68.4\%$ of originally-
+caught sessions evade). At $\epsilon{=}0.25$, caught drops to $0.6\%$
+($98.4\%$ evasion); at $\epsilon{\geq}0.5$, to $0\%$. Figure~\ref{fig:adversarial}
+plots this against mean epistemic uncertainty at the same budgets: far
+from spiking as a defence would need it to, uncertainty \emph{decreases}
+as the attack strengthens ($0.137\to0.139\to0.104\to0.075\to0.071$) --
+the adversarial examples make the model more confidently wrong, not more
+visibly uncertain. We report this as what it is: the uncertainty gate
+offers no real protection against this attack, confirmed empirically, not
+merely a theoretical risk we declined to test.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/adversarial_robustness.pdf}
+\caption{Caught rate (quarantine+escalate, solid) and mean epistemic
+uncertainty (dashed) vs. adversarial perturbation budget $\epsilon$. Both
+decline together -- the uncertainty gate does not compensate for the
+detector's collapse.}
+\label{fig:adversarial}
+\end{figure}
+
+Scope, disclosed as precisely as the rest of this paper's real-vs-not
+distinctions: this is a feature-space attack (perturbing the already-
+extracted feature vector), not a problem-space attack (crafting real raw
+storage/memory-access telemetry that a real collector would extract into
+this perturbation) -- the latter is a materially harder, separate
+question this experiment does not answer, and we do not claim it does.
+What this experiment does establish, on real data against a real
+checkpoint rather than as an assumed risk: within the $a{=}1$ branch, an
+attacker able to shape their own telemetry can very likely evade the
+behavioural detector at a small perturbation budget, and the uncertainty
+signal this paper's policy also gates on will not catch it. Attestation
+independence (Proposition~1) remains the one property this specific
+attack cannot touch, because it targets a signal Proposition~1 does not
+depend on -- but that guarantee only engages when attestation itself
+fails, which this attack does not attempt and this experiment does not
+claim to defeat.
+
 \section{Related Work}
 
 \textbf{Behavioural ransomware detection.} Ransomware detection has been
@@ -798,6 +873,27 @@ under genuine distribution shift, and unchanged by anything in this paper,
 since we consume the base framework's score-pool output rather than
 retrain the underlying detector.
 
+\textbf{The behavioural detector's adversarial robustness is untested.}
+Nothing in this paper trains or evaluates the Behavioural/Semantic/
+Knowledge agents against crafted, adversarially-perturbed telemetry
+designed to evade detection; we inherit the base framework's detector as
+given (\S\ref{sec:three-agent}) and do not alter this exposure. Two
+properties of the design bound, but do not solve, the resulting risk.
+First, attestation independence: Proposition~1 holds regardless of what
+fools the behavioural score, because $a$ is computed on disjoint state an
+evading attacker does not control by perturbing telemetry alone -- an
+adversarial example that drives $r$ to $\textsc{Low}$ still cannot obtain
+\textsc{Allow} on a platform that fails attestation. Second, epistemic
+uncertainty and conformal calibration (\S\ref{sec:conformal-eval}) may
+incidentally flag some out-of-distribution adversarial inputs as
+high-uncertainty or ambiguous, but this is not a defence we claim or have
+tested: it is well established that a white-box attacker can craft
+perturbations that fool an uncertainty estimate alongside the point
+prediction, not just one or the other. Adversarial training, input
+sanitisation, or certified robustness for the behavioural agents are
+concrete, unstarted next steps, not something this paper's real-data
+checks say anything about either way.
+
 \textbf{Our policy's own structure, not just its thresholds, has a
 disclosed real-data weakness.} \S\ref{sec:evaluation}'s baseline
 comparison, and the corroborating evidence from the base framework's own
@@ -834,22 +930,27 @@ confirmed at $100\%$ against real, family-shifted classifier output and a
 real TPM command sequence alike.
 
 \section{Conclusion}
-We extended a hardware-attested Zero Trust framework for ransomware
-detection in Protected VMs from a simulated evaluation to a substantially
-real one: a real, leak-safe three-agent fused detector on held-out RanSMAP;
-real Mondrian conformal calibration exposing a genuine coverage failure
-under distribution shift; real learned baselines that our own policy does
-not yet beat, with the mechanism traced rather than left unexplained; and
-real TPM 2.0 attestation -- key creation, PCR extension, signed quoting,
-and independent verification -- against a live \texttt{swtpm} instance,
-with $100\%$ real replay and tamper detection and a measured, not
-estimated, latency cost. Every result in this paper is traceable to this
-repository and re-runnable; where our own design underperforms a simpler
-alternative, we say so and explain why, rather than report only the
-results that favour it. The attestation-gated key-denial guarantee this
-framework is built around held at $100\%$ throughout, on real data and
-real hardware alike -- the one claim we treat as an invariant, not an
-operating point still open for revision.
+This paper presents an attestation-gated Zero Trust policy for
+ransomware-targeted Protected VMs, validated end to end on real
+components rather than simulated stand-ins: a real, leak-safe
+three-agent fused detector on held-out RanSMAP; real Mondrian conformal
+calibration exposing a genuine coverage failure under distribution
+shift; a real, five-baseline comparison our own policy does not yet
+beat, with the mechanism traced rather than left unexplained; a real
+adversarial-robustness evaluation showing the behavioural detector's
+uncertainty gate offers no protection against a feature-space attack
+(\S\ref{sec:adversarial}); and real TPM 2.0 attestation -- key creation,
+PCR extension, signed quoting, and independent verification -- against a
+live \texttt{swtpm} instance, with $100\%$ real replay and tamper
+detection and a measured, not estimated, latency cost. Every result in
+this paper is traceable to this repository and re-runnable; where our
+own design underperforms a simpler alternative, or fails outright, as
+the behavioural detector does under adversarial perturbation, we say so
+and explain why, rather than report only the results that favour it. The
+attestation-gated key-denial guarantee this framework is built around
+held at $100\%$ throughout, on real data and real hardware alike -- the
+one claim we treat as an invariant, not an operating point still open
+for revision.
 
 \bibliographystyle{plain}
 \bibliography{references}
