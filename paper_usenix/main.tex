@@ -42,14 +42,20 @@ latency roughly four orders of magnitude above pure-software policy
 fusion. A real, leak-safe three-agent fused detector on held-out,
 family-shifted RanSMAP data reaches AUROC $0.678$, and real Mondrian
 conformal calibration exposes a genuine coverage failure under
-distribution shift (95\% nominal to $70\%$ empirical). Most notably, a
-real comparison against simple learned baselines shows our own
-attestation-integrated policy does not yet win on real data, and we trace
-this to a specific, disclosed structural cause -- corroborated by the base
-framework's own already-tuned triage rule -- rather than report only
-favourable results. The one property that holds regardless, on real data
-and real hardware alike: attestation failure denies key release at
-$100\%$, by construction.
+distribution shift (95\% nominal to $70\%$ empirical). A real comparison
+against simple learned baselines shows our own attestation-integrated
+policy does not yet win on real data, and we trace this to a specific,
+disclosed structural cause -- corroborated by the base framework's own
+already-tuned triage rule -- rather than report only favourable results.
+Most notably, a properly-conducted adversarial-robustness test
+(Expectation-over-Transformation PGD against the real detector
+checkpoint) shows the behavioural detector's caught rate collapses from
+$34\%$ to $0\%$ at a small perturbation budget, while its own
+uncertainty gate fails to compensate -- real, empirical evidence for why
+gating key release on hardware attestation, not the ML detector alone, is
+the property that has to hold. That property does hold regardless, on
+real data and real hardware alike: attestation failure denies key release
+at $100\%$, by construction.
 \end{abstract}
 
 %-------------------------------------------------------------------------------
@@ -112,6 +118,13 @@ Our contributions:
     triage rule -- and a second, unexpected finding that the two ensemble
     baselines underperform the three simpler ones, traced to overfitting
     on a low-dimensional signal under distribution shift.
+    \item A real adversarial-robustness evaluation of the behavioural
+    detector (Expectation-over-Transformation PGD against the real
+    checkpoint, not a naive single-pass attack against a stochastic
+    defence) showing it collapses at a small perturbation budget while
+    its own uncertainty gate does not compensate -- the empirical case
+    for why this paper's key-release decision is gated on attestation, not
+    left to the ML detector alone.
     \item A deployment-scoped threat model (key lifecycle, attestation
     composition, a concrete TOCTOU mitigation via telemetry-PCR chaining)
     precise enough to be evaluable, not just named.
@@ -855,9 +868,10 @@ combination is necessary and that it works.
 \section{Discussion and Limitations}
 This work is more empirically grounded than a purely simulated study --
 real fused detection (AUROC $0.678$, family-holdout), real conformal
-calibration, real learned baselines, and real TPM attestation all replace
-a prior version's simulated or citation-based counterparts -- but several
-limitations remain, stated plainly rather than implied away.
+calibration, real learned baselines, a real adversarial-robustness
+evaluation, and real TPM attestation all replace a prior version's
+simulated or citation-based counterparts -- but several limitations
+remain, stated plainly rather than implied away.
 
 \textbf{Attestation is real but not physical.} \texttt{swtpm} is a real
 TPM 2.0 implementation exercised through the real command protocol, not a
@@ -873,26 +887,21 @@ under genuine distribution shift, and unchanged by anything in this paper,
 since we consume the base framework's score-pool output rather than
 retrain the underlying detector.
 
-\textbf{The behavioural detector's adversarial robustness is untested.}
-Nothing in this paper trains or evaluates the Behavioural/Semantic/
-Knowledge agents against crafted, adversarially-perturbed telemetry
-designed to evade detection; we inherit the base framework's detector as
-given (\S\ref{sec:three-agent}) and do not alter this exposure. Two
-properties of the design bound, but do not solve, the resulting risk.
-First, attestation independence: Proposition~1 holds regardless of what
-fools the behavioural score, because $a$ is computed on disjoint state an
-evading attacker does not control by perturbing telemetry alone -- an
-adversarial example that drives $r$ to $\textsc{Low}$ still cannot obtain
-\textsc{Allow} on a platform that fails attestation. Second, epistemic
-uncertainty and conformal calibration (\S\ref{sec:conformal-eval}) may
-incidentally flag some out-of-distribution adversarial inputs as
-high-uncertainty or ambiguous, but this is not a defence we claim or have
-tested: it is well established that a white-box attacker can craft
-perturbations that fool an uncertainty estimate alongside the point
-prediction, not just one or the other. Adversarial training, input
-sanitisation, or certified robustness for the behavioural agents are
-concrete, unstarted next steps, not something this paper's real-data
-checks say anything about either way.
+\textbf{The behavioural detector has a demonstrated, undefended
+adversarial vulnerability.} \S\ref{sec:adversarial}'s real
+Expectation-over-Transformation PGD evaluation shows the caught rate
+collapses from $34\%$ to $0\%$ at a small feature-space perturbation
+budget, with the uncertainty gate failing to compensate -- no longer a
+hypothetical risk, a measured one. No defence has been attempted:
+adversarial training, input sanitisation, and certified robustness for
+the behavioural agents are concrete, unstarted next steps. The attack
+tested is feature-space only, not the harder problem-space question of
+whether a real collector's own feature extraction is invertible enough
+for an attacker to realise this exact perturbation from raw telemetry --
+that gap remains open. Attestation independence (Proposition~1) is the
+one property this specific attack does not touch, but only because the
+attack does not attempt to defeat attestation, not because the
+vulnerability is otherwise contained.
 
 \textbf{Our policy's own structure, not just its thresholds, has a
 disclosed real-data weakness.} \S\ref{sec:evaluation}'s baseline
