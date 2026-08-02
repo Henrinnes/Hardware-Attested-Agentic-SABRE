@@ -31,10 +31,10 @@ Zero Trust Defense for Ransomware-Targeted Protected Virtual Machines}
 Key-release decisions for ransomware-targeted workloads in Protected
 Virtual Machines need both behavioural evidence and hardware platform
 trust: a confident detector says nothing about whether the platform
-underneath has been tampered with. A concurrent submission establishes a
-Zero Trust policy fusing both signals under a purely simulated
-methodology; this paper replaces every major simulated or estimated
-component with a real one and reports what changes. A real TPM 2.0
+underneath has been tampered with. This paper presents and validates an
+attestation-gated Zero Trust key-release policy for this problem, end to
+end on real components rather than a simulated methodology (a disclosed
+overlap with a concurrent submission is addressed in \S1). A real TPM 2.0
 attestation backend (key creation, PCR extension, signed quoting,
 independent verification against a live \texttt{swtpm} instance) achieves
 $100\%$ real replay- and tamper-detection at a measured, not estimated,
