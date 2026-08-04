@@ -873,13 +873,24 @@ evaluation, and real TPM attestation all replace a prior version's
 simulated or citation-based counterparts -- but several limitations
 remain, stated plainly rather than implied away.
 
-\textbf{Attestation is real but not physical.} \texttt{swtpm} is a real
-TPM 2.0 implementation exercised through the real command protocol, not a
-timing or behavioural model of one; it is not, however, a physical TPM
-module or a real confidential-VM deployment (SEV-SNP/TDX), and our
-measured latency (\S\ref{sec:evaluation}) reflects subprocess-per-call CLI
-overhead, not an optimised persistent-session integration. Both are
-concrete, scoped next steps, not open-ended future work.
+\textbf{Nothing in this paper ran inside a Protected VM.} \texttt{swtpm}
+is a real TPM 2.0 implementation exercised through the real command
+protocol, not a timing or behavioural model of one -- but every
+experiment in this paper, including this one, ran as an ordinary host
+process on bare-metal Linux, not inside any virtual machine, confidential
+or otherwise. No hypervisor-enforced isolation was exercised, and no
+SEV-SNP or TDX attestation report was ever generated: the CVM-report half
+of the attestation composition this design specifies
+(\S\ref{sec:attestation-composition}) is validated here as an
+architecture, not as running code. ``Protected Virtual Machine''
+throughout this paper names the deployment context the design targets,
+not an environment any experiment here executed in. Our measured
+attestation latency (\S\ref{sec:evaluation}) is therefore bare-metal
+subprocess-per-call CLI overhead, not a confidential-VM deployment's
+overhead, which would very likely differ from it, and not an optimised
+persistent-session integration either. Deploying inside a real SEV-SNP or
+TDX guest and validating the full attestation composition, rather than
+assuming it, is a concrete, scoped next step, not open-ended future work.
 
 \textbf{Detection accuracy is inherited, not fixed here.} The fused
 Decision MLP's family-holdout AUROC ($0.678$) is non-saturated -- expected
