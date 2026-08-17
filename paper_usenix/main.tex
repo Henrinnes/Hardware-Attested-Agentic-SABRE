@@ -1006,16 +1006,18 @@ one property this specific attack does not touch, but only because the
 attack does not attempt to defeat attestation, not because the
 vulnerability is otherwise contained.
 
-\textbf{Our policy's own structure, not just its thresholds, has a
-disclosed real-data weakness.} \S\ref{sec:evaluation}'s baseline
-comparison, and the corroborating evidence from the base framework's own
-triage rule, both show our attestation-integrated \textsc{Escalate}
-design (risk AND uncertainty) costs more on real data than a single
-learned ambiguity region. We report this because it is true, not because
-it is comfortable, and we view learning the joint decision boundary
-directly -- without weakening the attestation-gated \textsc{DenyKey}
-invariant, which this paper's real-data checks confirm holds regardless --
-as the most concrete next step this work points to.
+\textbf{Our policy's own structure has a disclosed real-data weakness,
+and the tested fix does not resolve it.} \S\ref{sec:evaluation}'s
+baseline comparison, corroborated by the base framework's own triage
+rule, shows our attestation-integrated \textsc{Escalate} design (risk
+AND uncertainty) costs more on real data than a single learned ambiguity
+region. We report this because it is true, not because it is
+comfortable -- and went further than naming a fix: \S\ref{sec:learned-escalate}
+builds and tests a monotonic-constrained learned boundary on the same
+signal, which does not close the gap either. The attestation-gated
+\textsc{DenyKey} invariant holds regardless throughout. Closing the
+remaining gap requires abandoning the AND-conjunction's structural
+guarantee, not enriching what feeds it.
 
 \textbf{The TOCTOU mitigation is designed and its primitive validated, not
 yet fully deployed.} \texttt{TPM2\_PCR\_Extend} against telemetry-window
