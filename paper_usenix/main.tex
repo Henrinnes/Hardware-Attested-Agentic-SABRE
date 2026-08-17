@@ -29,33 +29,33 @@ Zero Trust Defense for Ransomware-Targeted Protected Virtual Machines}
 \begin{abstract}
 %-------------------------------------------------------------------------------
 Key-release decisions for ransomware-targeted workloads in Protected
-Virtual Machines need both behavioural evidence and hardware platform
-trust: a confident detector says nothing about whether the platform
-underneath has been tampered with. This paper presents and validates an
-attestation-gated Zero Trust key-release policy for this problem, end to
-end on real components rather than a simulated methodology (a disclosed
-overlap with a concurrent submission is addressed in \S1). A real TPM 2.0
-attestation backend (key creation, PCR extension, signed quoting,
-independent verification against a live \texttt{swtpm} instance) achieves
-$100\%$ real replay- and tamper-detection at a measured, not estimated,
-latency roughly four orders of magnitude above pure-software policy
-fusion. A real, leak-safe three-agent fused detector on held-out,
-family-shifted RanSMAP data reaches AUROC $0.678$, and real Mondrian
-conformal calibration exposes a genuine coverage failure under
-distribution shift (95\% nominal to $70\%$ empirical). A real comparison
-against simple learned baselines shows our own attestation-integrated
-policy does not yet win on real data, and we trace this to a specific,
-disclosed structural cause -- corroborated by the base framework's own
-already-tuned triage rule -- rather than report only favourable results.
-Most notably, a properly-conducted adversarial-robustness test
-(Expectation-over-Transformation PGD against the real detector
-checkpoint) shows the behavioural detector's caught rate collapses from
-$34\%$ to $0\%$ at a small perturbation budget, while its own
-uncertainty gate fails to compensate -- real, empirical evidence for why
-gating key release on hardware attestation, not the ML detector alone, is
-the property that has to hold. That property does hold regardless, on
-real data and real hardware alike: attestation failure denies key release
-at $100\%$, by construction.
+Virtual Machines depend on two evidence sources that must not be
+conflated: a behavioural verdict on the guest, and a hardware attestation
+of the platform itself. Systems that fuse both signals typically gate
+escalation on the detector's own uncertainty estimate, implicitly
+treating that estimate as a safety net against a wrong or manipulated
+prediction. This paper tests that assumption end to end against real
+components rather than simulation, and finds it does not hold. A real,
+leak-safe three-agent detector (AUROC $0.678$ on held-out, family-shifted
+RanSMAP) is calibrated with real Mondrian conformal prediction, whose
+nominal coverage collapses under distribution shift ($95\%$ to $70\%$
+empirical); a real, five-baseline comparison shows a directly learned
+decision boundary beats our attestation-integrated policy's own threshold
+rule on the identical fused signal; and a properly-conducted adversarial
+attack (Expectation-over-Transformation PGD against the real detector
+checkpoint) drives the detector's caught rate from $34\%$ to $0\%$ at a
+small perturbation budget, while its own uncertainty gate provides no
+compensating signal -- uncertainty \emph{decreases}, not spikes, as the
+attack strengthens. None of this touches the one property that does not
+depend on the machine-learned side at all: a real TPM 2.0 backend
+(\texttt{swtpm}/\texttt{tpm2-tools}, not a hash simulator) denies key
+release at $100\%$ whenever the platform itself fails attestation, at a
+measured, not estimated, latency cost roughly four orders of magnitude
+above pure-software policy fusion. The result is evidence for a design
+principle, not just an architecture: gate key release on hardware
+attestation, because the learned side of the decision is not trustworthy
+enough to gate on alone. (A disclosed overlap with a concurrent
+submission is addressed in \S1.)
 \end{abstract}
 
 %-------------------------------------------------------------------------------
@@ -950,27 +950,31 @@ confirmed at $100\%$ against real, family-shifted classifier output and a
 real TPM command sequence alike.
 
 \section{Conclusion}
-This paper presents an attestation-gated Zero Trust policy for
-ransomware-targeted Protected VMs, validated end to end on real
-components rather than simulated stand-ins: a real, leak-safe
-three-agent fused detector on held-out RanSMAP; real Mondrian conformal
-calibration exposing a genuine coverage failure under distribution
-shift; a real, five-baseline comparison our own policy does not yet
-beat, with the mechanism traced rather than left unexplained; a real
-adversarial-robustness evaluation showing the behavioural detector's
-uncertainty gate offers no protection against a feature-space attack
-(\S\ref{sec:adversarial}); and real TPM 2.0 attestation -- key creation,
-PCR extension, signed quoting, and independent verification -- against a
-live \texttt{swtpm} instance, with $100\%$ real replay and tamper
-detection and a measured, not estimated, latency cost. Every result in
-this paper is traceable to this repository and re-runnable; where our
-own design underperforms a simpler alternative, or fails outright, as
-the behavioural detector does under adversarial perturbation, we say so
-and explain why, rather than report only the results that favour it. The
-attestation-gated key-denial guarantee this framework is built around
-held at $100\%$ throughout, on real data and real hardware alike -- the
-one claim we treat as an invariant, not an operating point still open
-for revision.
+This paper tested, rather than assumed, whether an attestation-gated
+Zero Trust policy for ransomware-targeted Protected VMs holds up once
+every simulated component is replaced with a real one. The
+machine-learned half of the design does not hold up as well as a purely
+simulated evaluation would suggest: real Mondrian conformal calibration
+exposes a genuine coverage failure under distribution shift; a real,
+five-baseline comparison shows a directly learned decision boundary
+beats our own attestation-integrated policy on the identical fused
+signal, with the mechanism traced rather than left unexplained
+(\S\ref{sec:evaluation}); and a real adversarial-robustness evaluation
+shows the behavioural detector's own uncertainty gate offers no
+protection against a small, properly-constructed perturbation
+(\S\ref{sec:adversarial}). The hardware-attested half holds up
+unweakened by any of this: a real TPM 2.0 backend -- key creation, PCR
+extension, signed quoting, independent verification against
+\texttt{swtpm} -- achieves $100\%$ real replay and tamper detection, at a
+measured, not estimated, latency cost.
+
+That asymmetry is this paper's finding, not an afterthought: the
+machine-learned side of a key-release decision is fragile in ways this
+paper measures rather than assumes, which is exactly why the design gates
+release on the side that is not fragile. Every result here, including the
+ones that do not favour our own design, is traceable to this repository
+and re-runnable. The attestation-gated denial guarantee is the one claim
+we treat as an invariant, not an operating point still open for revision.
 
 \bibliographystyle{plain}
 \bibliography{references}
