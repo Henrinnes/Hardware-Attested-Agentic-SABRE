@@ -34,15 +34,15 @@ conflated: a behavioural verdict on the guest, and hardware attestation
 of the platform. Systems that fuse both signals typically treat the
 detector's uncertainty estimate as a safety net against a wrong or
 manipulated prediction. This paper tests that assumption against real
-components rather than simulation, and finds it does not hold. A real
+components rather than simulation, and finds it does not hold. A
 three-agent detector (AUROC $0.678$) calibrated with Mondrian conformal
 prediction shows coverage collapsing under distribution shift ($95\%$ to
-$70\%$); a five-baseline comparison shows a directly learned decision
-boundary beats our own policy on the identical signal; and a real
+$70\%$). A five-baseline comparison shows a directly learned decision
+boundary beats our own policy on the identical signal. An
 adversarial attack drives the caught rate from $34\%$ to $0\%$ at a small
 perturbation budget, while uncertainty \emph{decreases} rather than
 spikes as the attack strengthens. None of this touches the one property
-independent of the ML side: a real TPM 2.0 backend denies key release at
+independent of the ML side: a TPM 2.0 backend denies key release at
 $100\%$ whenever the platform fails attestation, at a measured cost. The
 result argues for a design principle, not just an architecture: gate key
 release on hardware attestation, because the learned side of the decision
@@ -58,9 +58,9 @@ Protected/Confidential Virtual Machines (PVMs) built on AMD SEV-SNP or
 Intel TDX deliberately reduce what a hypervisor is allowed to observe. A
 key-release decision for such a workload -- should this platform be
 trusted to hold this workload's secrets right now -- is a systems and
-security problem before it is a detection problem: a behavioural detector
+security problem before it is a detection problem. A behavioural detector
 can be highly confident a workload is benign while saying nothing about
-whether the \emph{platform} underneath has been tampered with, and a
+whether the \emph{platform} underneath has been tampered with. A
 platform can pass every integrity check while still hosting a genuinely
 compromised guest. Treating a confident behavioural verdict as a proxy
 for platform trust is unsound, because the two are causally independent
@@ -68,50 +68,50 @@ failure surfaces, not two views of the same one.
 
 Fusing platform attestation with behavioural risk and epistemic
 uncertainty into one policy eliminates two distinct, independently
-measurable failure modes -- unsafe key release on a compromised platform,
-and missed detection on a trusted one -- that any single-signal policy
-exhibits by construction. We establish this directly, end to end on real
-components rather than simulation: a real attestation backend (TPM 2.0
-command sequence against \texttt{swtpm}/\texttt{tpm2-tools}, not a hash
-simulator -- run as a host process rather than inside a confidential VM;
-Discussion and Limitations states this scope precisely), a real,
-leak-safe three-agent fused detector evaluated on
-held-out RanSMAP (not Gaussian-calibrated populations), real Mondrian
-conformal calibration exposing a genuine coverage failure under
-distribution shift, and real learned baselines our own policy does not
-yet beat -- reported with the mechanism traced, not left as an
-unexplained gap.
+measurable failure modes: unsafe key release on a compromised platform,
+and missed detection on a trusted one. Any single-signal policy exhibits
+both by construction. We establish this directly, end to end on real
+components rather than simulation. This includes a real attestation
+backend (TPM 2.0 command sequence against
+\texttt{swtpm}/\texttt{tpm2-tools}, not a hash simulator, run as a host
+process rather than inside a confidential VM; Discussion and Limitations
+states this scope precisely). It includes a real, leak-safe three-agent
+fused detector evaluated on held-out RanSMAP (not Gaussian-calibrated
+populations). It includes Mondrian conformal calibration exposing a
+genuine coverage failure under distribution shift. And it includes
+learned baselines our own policy does not yet beat, reported with the
+mechanism traced rather than left as an unexplained gap.
 
 Our contributions:
 \begin{itemize}
     \item A real TPM 2.0 attestation backend (key creation, PCR
     extension, signed quoting, independent verification) against a live
-    \texttt{swtpm} instance, with $100\%$ real replay- and tamper-detection
+    \texttt{swtpm} instance, with $100\%$ replay- and tamper-detection
     and measured (not estimated) round-trip latency.
-    \item A real, leak-safe three-agent fused risk/uncertainty pipeline on
+    \item A leak-safe three-agent fused risk/uncertainty pipeline on
     held-out, family-shifted RanSMAP data, superseding a single-agent
     real-data check with the base framework's own headline-number
     procedure, reproduced independently.
-    \item Real Mondrian conformal calibration exposing a genuine,
-    quantified coverage failure under distribution shift, and a real
+    \item Mondrian conformal calibration exposing a genuine,
+    quantified coverage failure under distribution shift, and a
     conformal-vs-placeholder decision comparison traced to its structural
     cause rather than reported as a bare null result.
-    \item A real, five-baseline comparison (logistic regression, decision
+    \item A five-baseline comparison (logistic regression, decision
     tree, random forest, gradient boosting, an MLP, each with a fair
-    escalate-crediting extension) that our own policy does not yet win,
-    with the reason identified: an AND-conjunction of two
-    independently-thresholded signals, corroborated as a genuine design
-    departure from the base framework's own already-tuned, OR-structured
-    triage rule -- and a second, unexpected finding that the two ensemble
-    baselines underperform the three simpler ones, traced to overfitting
-    on a low-dimensional signal under distribution shift.
-    \item A real adversarial-robustness evaluation of the behavioural
+    escalate-crediting extension) that our own policy does not yet win.
+    The reason: an AND-conjunction of two independently-thresholded
+    signals, corroborated as a genuine design departure from the base
+    framework's own already-tuned, OR-structured triage rule. A second,
+    unexpected finding: the two ensemble baselines underperform the three
+    simpler ones, traced to overfitting on a low-dimensional signal under
+    distribution shift.
+    \item An adversarial-robustness evaluation of the behavioural
     detector (Expectation-over-Transformation PGD against the real
     checkpoint, not a naive single-pass attack against a stochastic
-    defence) showing it collapses at a small perturbation budget while
-    its own uncertainty gate does not compensate -- the empirical case
-    for why this paper's key-release decision is gated on attestation, not
-    left to the ML detector alone.
+    defence), showing it collapses at a small perturbation budget while
+    its own uncertainty gate does not compensate. This is the empirical
+    case for why this paper's key-release decision is gated on
+    attestation, not left to the ML detector alone.
     \item A deployment-scoped threat model (key lifecycle, attestation
     composition, a concrete TOCTOU mitigation via telemetry-PCR chaining)
     precise enough to be evaluable, not just named.
@@ -122,7 +122,7 @@ Our contributions:
 \subsection{Deployment Architecture}
 A Protected VM (PVM) runs on a host whose hypervisor is untrusted for
 confidentiality (SEV-SNP/TDX model): the hypervisor cannot read guest
-memory, but it schedules the guest, mediates I/O, and can compromise
+memory. However, it schedules the guest, mediates I/O, and can compromise
 availability. This constrains where every component of our system can live.
 
 \textbf{Telemetry origin.} Storage/memory-access telemetry must be
@@ -130,24 +130,26 @@ collected \emph{inside} the guest's trust boundary -- an outside-the-guest
 collector would need hypervisor-level visibility the threat model
 explicitly denies it. We therefore assume a small, measured in-guest
 collector whose binary hash is included in the guest's initial measurement
-(covered by the CVM attestation report/PCR digest at boot), so a passing
-attestation vouches for the collector's integrity, not just the kernel.
+(covered by the CVM attestation report/PCR digest at boot). A passing
+attestation therefore vouches for the collector's integrity, not just the
+kernel.
 The collector exports feature vectors (not raw memory) to the SABRE
 inference agents \cite{kabuye2026sabre}.
 
 \textbf{Where SABRE executes.} The Behavioural/Semantic/Knowledge agents
 and the Decision MLP can run either (a) inside the guest, alongside the
-collector -- simplest trust story, since their weights are then also part
-of the measured image, at the cost of guest resources and a larger
-measured surface -- or (b) outside the guest, in a separate, independently
+collector, or (b) outside the guest, in a separate, independently
 attested component that receives telemetry over a channel authenticated
-and bound to the session (see below). Our current implementation assumes
-(a); we flag (b) as a real deployment alternative with a different
-attestation-composition story, not evaluated here.
+and bound to the session (see below). Option (a) is the simplest trust
+story, since the agents' weights are then also part of the measured
+image, at the cost of guest resources and a larger measured surface. Our
+current implementation assumes (a); we flag (b) as a deployment
+alternative with a different attestation-composition story, not
+evaluated here.
 
 \textbf{Signing and binding.} Each telemetry window is timestamped,
 hashed, and the hash is bound into the \emph{same} session's attestation
-evidence (\S\ref{sec:toctou-mitigation}) -- this is what prevents an
+evidence (\S\ref{sec:toctou-mitigation}). This prevents an
 attacker from replaying stale, benign telemetry from an earlier session or
 a different VM into the current session's decision. The binding key is
 a session key derived from the vTPM-resident endorsement hierarchy, not a
@@ -210,12 +212,12 @@ tampering with the collector or its telemetry stream after one attestation
 changes $\mathrm{PCR}_{\text{tel}}$, which the following attestation will
 catch. This does not close the gap to zero -- compromise is still
 attributed to the session in which it occurred, one window late, not
-instantaneously -- but it converts an open-ended, unbounded TOCTOU window
-into a bounded, one-session detection delay, using exactly the
-\texttt{tpm2-tools} primitives our real attestation backend already
+instantaneously. However, it converts an open-ended, unbounded TOCTOU
+window into a bounded, one-session detection delay, using exactly the
+\texttt{tpm2-tools} primitives our attestation backend already
 provides (\S\ref{sec:real-attestation}), not a new mechanism. The
 primitive this mitigation depends on, \texttt{TPM2\_PCR\_Extend}, is
-validated for real in \S\ref{sec:evaluation}; measuring end-to-end
+validated in \S\ref{sec:evaluation}; measuring end-to-end
 detection delay for the full mitigation requires wiring a running in-guest
 collector to it, which we have not yet done -- stated plainly as a
 limitation, not implied as done (Discussion and Limitations).
@@ -243,7 +245,7 @@ bounds exposure to one session.
 \end{algorithmic}
 \end{algorithm}
 Only \texttt{TPM2\_PCR\_Extend} and quote verification are validated
-against the real backend here (\S\ref{sec:evaluation}); the collector loop
+against the backend here (\S\ref{sec:evaluation}). The collector loop
 as a running in-guest process is specified, not yet deployed end-to-end,
 consistent with the limitation already stated above.
 
@@ -253,7 +255,7 @@ chain, guest not yet infected: behavioural risk is low, so a risk-only
 policy would allow key release; attestation fails on the tampered
 measurement and denies it regardless.
 \textbf{Scenario 2 (trusted platform, active ransomware).} Platform
-attests cleanly but behaviour is near the decision boundary; an
+attests cleanly. However, behaviour is near the decision boundary; an
 attestation-only policy would allow outright, ours escalates instead.
 \textbf{Scenario 3 (cross-session replay).} A quote recorded from a
 since-tampered platform, replayed against a new session's nonce, is
@@ -268,7 +270,7 @@ exactly the gap our telemetry-PCR binding (\S\ref{sec:toctou-mitigation})
 targets: replayed or suppressed windows change $\mathrm{PCR}_{\text{tel}}$
 relative to what the collector would have produced honestly, so the
 \emph{next} attestation -- not the current one -- catches the
-discrepancy. Measuring real detection delay for this exact scenario needs
+discrepancy. Measuring detection delay for this exact scenario needs
 the same end-to-end in-guest wiring named above and is not yet done
 (Discussion and Limitations); \texttt{TPM2\_PCR\_Extend}'s own correctness,
 which this mitigation depends on, is validated in \S\ref{sec:evaluation}.
@@ -299,9 +301,10 @@ $r,u,a,c$ is produced.
 \caption{Three independently-computed signals -- behavioural fusion
 $(r,u)$, conformal calibration $c$ on the same score, and hardware
 attestation $a$ on disjoint state -- converge only at the policy engine.
-The conformal gate shares its input score with the behavioural path but
-contributes a separately-calibrated guarantee, not independent evidence;
-only the attestation path is computed on genuinely disjoint state.}
+The conformal gate shares its input score with the behavioural path;
+however, it contributes a separately-calibrated guarantee, not
+independent evidence. Only the attestation path is computed on genuinely
+disjoint state.}
 \label{fig:architecture}
 \end{figure*}
 
@@ -483,17 +486,17 @@ not.
 We replace the earlier pure-software simulator's $\mathrm{quote} =
 H(\mathrm{PCR}\,\|\,\mathrm{nonce})$ stand-in with a real TPM 2.0 command
 sequence against a live \texttt{swtpm} instance, verified via
-\texttt{tpm2-tools}: a real attestation key (AK) is created once under the
+\texttt{tpm2-tools}. An attestation key (AK) is created once under the
 TPM's owner hierarchy (\texttt{TPM2\_CreatePrimary}, \texttt{TPM2\_Create},
-\texttt{TPM2\_Load}); each measurement extends a real PCR bank
-(\texttt{TPM2\_PCR\_Extend}); each session's evidence is a real,
+\texttt{TPM2\_Load}). Each measurement extends a PCR bank
+(\texttt{TPM2\_PCR\_Extend}). Each session's evidence is an
 RSA-signed \texttt{TPM2\_Quote} over the current PCR digest and a fresh
-nonce; verification is independent signature and nonce checking
+nonce. Verification is independent signature and nonce checking
 (\texttt{tpm2\_checkquote}) plus a PCR-value comparison against the
 trusted baseline. No TPM protocol logic is reimplemented -- every
-operation is a subprocess call to the real \texttt{tpm2-tools} CLI, so
-correctness rests on that independently-audited implementation, not on
-us. This is the central methodological improvement over a purely
+operation is a subprocess call to the \texttt{tpm2-tools} CLI.
+Correctness therefore rests on that independently-audited implementation,
+not on us. This is the central methodological improvement over a purely
 simulated evaluation: attestation cost and behaviour are no longer
 asserted from a two-hash toy model but measured against a real TPM
 command sequence.
@@ -515,17 +518,17 @@ simulator (\S\ref{sec:evaluation}).
 \subsection{Full Three-Agent Real-Data Pipeline}
 \label{sec:three-agent}
 We evaluate the full Semantic+Behavioural+Knowledge $\to$ Decision MLP
-fusion on real data, rather than a narrower, single-agent check,
-reusing the base framework's own leak-safe cross-dataset scoring rather
-than re-implementing it: Semantic and Knowledge contribute a fixed,
-label-independent corpus-mean score (RDset and RansKnow share no true
-per-sample pairing with RanSMAP), out-of-fold Behavioural scoring avoids
-stacking leakage on the fusion head's own training features, and a
-CTGAN-augmented Decision MLP -- the same model class behind the base
-framework's own cited numbers, not its static pretrained checkpoint, which
-we confirmed gives a materially different result if used directly -- is
-retrained on this out-of-fold score space and applied purely at inference
-time to the held-out, family-shifted test split. Over six seeds, this
+fusion on real data, rather than a narrower, single-agent check, reusing
+the base framework's own leak-safe cross-dataset scoring rather than
+re-implementing it. Semantic and Knowledge contribute a fixed,
+label-independent corpus-mean score, since RDset and RansKnow share no
+true per-sample pairing with RanSMAP. Out-of-fold Behavioural scoring
+avoids stacking leakage on the fusion head's own training features. A
+CTGAN-augmented Decision MLP is retrained on this out-of-fold score space
+and applied purely at inference time to the held-out, family-shifted test
+split. This is the same model class behind the base framework's own
+cited numbers, not its static pretrained checkpoint, which we confirmed
+gives a materially different result if used directly. Over six seeds, this
 gives a family-holdout AUROC of $0.6776\pm0.0006$, matching the base
 framework's own reported $0.681$ almost exactly and confirming a faithful
 reproduction, not merely a similar-looking number.
@@ -538,10 +541,10 @@ monitor / $34.2\%$ quarantine. On an untrusted platform, key release is
 denied in $100\%$ of sessions regardless of class, exactly as the formal
 guarantee requires. These rates are close to the single-agent Behavioural
 check ($44.8\%$/$17.5\%$ allow, respectively) -- an honest, and expected,
-finding: because Semantic and Knowledge are necessarily constant fills for
-RanSMAP (no real cross-dataset per-sample signal exists to fuse), the full
-three-agent output cannot diverge far from the one agent that carries
-real per-sample information here. Closing this gap requires datasets with
+finding. Semantic and Knowledge are necessarily constant fills for
+RanSMAP, since no cross-dataset per-sample signal exists to fuse. The
+full three-agent output therefore cannot diverge far from the one agent
+that carries per-sample information here. Closing this gap requires datasets with
 genuine cross-agent pairing, which we flag as a data-availability
 limitation, not a fusion-design one.
 
@@ -574,62 +577,63 @@ Decision MLP output, $11{,}604$ held-out RanSMAP windows (580 sessions,
 \subsection{Real Mondrian Conformal Calibration}
 \label{sec:conformal-eval}
 Calibrating class-conditional conformal quantile thresholds on the
-family-holdout split's real, in-distribution validation set (180
+family-holdout split's in-distribution validation set (180
 sessions, train families) and applying them to the same held-out,
 family-shifted test set gives two honest findings. First, coverage
 degrades substantially under family shift: a 95\% nominal target achieves
 only $70.2\%$ empirical coverage; 99\% nominal achieves $86.1\%$; 90\%
 nominal achieves $57.8\%$ (with a nonzero rate of empty prediction sets at
-this looser calibration) -- a genuine
+this looser calibration). This is a genuine
 calibration-under-distribution-shift result on real data, not an assumed
-guarantee. Second, comparing this real, data-calibrated predictor against
+guarantee. Second, comparing this data-calibrated predictor against
 the threshold-based placeholder used in the main policy evaluation
-produces \emph{zero} decision flips out of $11{,}604$ real windows, and we
-traced why rather than reporting a bare null result: at the 95\%-nominal
-calibration, the real ambiguous region is $r\in[0.395,0.508]$,
-entirely below the policy's $0.7$ High-risk threshold, so the Quarantine
-rule's single-class check is never exercised in either the placeholder or
-the real-calibrated case -- a stronger, data-backed version of the same
-structural finding, not an artifact of the placeholder's specific
-construction.
+produces \emph{zero} decision flips out of $11{,}604$ windows, and we
+traced why rather than reporting a bare null result. At the 95\%-nominal
+calibration, the ambiguous region is $r\in[0.395,0.508]$,
+entirely below the policy's $0.7$ High-risk threshold. The Quarantine
+rule's single-class check is therefore never exercised in either the
+placeholder or the data-calibrated case -- a stronger, data-backed
+version of the same structural finding, not an artifact of the
+placeholder's specific construction.
 
 \subsection{Baselines}
-We compare against five standard, learned baselines -- logistic
+We compare against five standard, learned baselines: logistic
 regression, a depth-limited (3) decision tree, a random forest (200
-trees), gradient boosting, and a small MLP -- trained on the identical
-real fused (risk, uncertainty) pair our own policy consumes, calibrated on
-family-holdout's real, in-distribution validation set and evaluated on the
-same held-out, family-shifted test set, under the same weighted-cost
-objective ($c_{\text{FN}}{=}10, c_{\text{FP}}{=}3$) used throughout this
-work. All five choose a single probability threshold minimising
-validation cost, then commit to a strictly binary contain-or-allow
-decision. Under this binary framing, all five outperform our fused policy
-at its default threshold ($0.7$; cost $3.52$) and even our policy re-tuned
-by the identical val-set sweep (cost $3.11$): logistic regression and the
-decision tree both reach cost $1.70$ and the MLP $1.72$ -- but the two
-ensembles do markedly worse than these three, random forest reaching only
-$2.72$ and gradient boosting $2.27$.
+trees), gradient boosting, and a small MLP. Each is trained on the
+identical fused (risk, uncertainty) pair our own policy consumes,
+calibrated on family-holdout's in-distribution validation set, and
+evaluated on the same held-out, family-shifted test set, under the same
+weighted-cost objective ($c_{\text{FN}}{=}10, c_{\text{FP}}{=}3$) used
+throughout this work. All five choose a single probability threshold
+minimising validation cost, then commit to a strictly binary
+contain-or-allow decision. Under this binary framing, all five outperform
+our fused policy at its default threshold ($0.7$; cost $3.52$) and even
+our policy re-tuned by the identical val-set sweep (cost $3.11$).
+Logistic regression and the decision tree both reach cost $1.70$ and the
+MLP $1.72$. However, the two ensembles do markedly worse than these
+three: random forest reaches only $2.72$ and gradient boosting $2.27$.
 
 This is not the direction we expected: a stronger model class should, if
 anything, close the gap to our policy faster, not fall behind logistic
 regression and a depth-3 tree. We looked at why rather than treat it as
-noise, and found the mechanism is not fully stable across runs, which is
-itself part of the finding: in an earlier draw, the random forest's
-fair-3way threshold search collapsed to a single value, giving it a zero
-escalate band outright; in this run, its escalate band is present but
-still far narrower than the simpler baselines' ($19.9\%$ vs.\ $43$--$48\%$,
-below), and its miss and over-contain rates are elevated under both
-framings regardless of which behaviour appears. Gradient boosting shows the same pattern less
-severely. Logistic regression, the shallow tree, and the small MLP --
-all lower-capacity relative to this 2-D input -- generalise more reliably
-under shift than either ensemble here, in both the specific mechanism and
-its instability across runs; we do not take this as a general claim that
-simpler models beat ensembles on this problem, only as a real, disclosed
-finding -- including its own run-to-run fragility -- on this specific
-real, low-dimensional, family-shifted signal.
+noise, and found the mechanism is not fully stable across runs -- itself
+part of the finding. In an earlier draw, the random forest's fair-3way
+threshold search collapsed to a single value, giving it a zero escalate
+band outright. In this run, its escalate band is present; however, it is
+still far narrower than the simpler baselines' ($19.9\%$ vs.\
+$43$--$48\%$, below), and its miss and over-contain rates are elevated
+under both framings
+regardless of which behaviour appears. Gradient boosting shows the same
+pattern less severely. Logistic regression, the shallow tree, and the
+small MLP -- all lower-capacity relative to this 2-D input -- generalise
+more reliably under shift than either ensemble here, in both the
+specific mechanism and its instability across runs. We do not take this
+as a general claim that simpler models beat ensembles on this problem,
+only as a disclosed finding -- including its own run-to-run fragility --
+on this specific low-dimensional, family-shifted signal.
 
 We report all of this honestly rather than reframe it favourably, because
-the comparison is not fully fair in one specific, disclosable way: the
+the comparison is not fully fair in one specific, disclosable way. The
 binary contain/allow framing credits neither any baseline nor our policy
 for \textsc{Escalate} -- our policy's actual point of differentiation,
 which defers high-uncertainty cases to human review instead of forcing a
@@ -638,21 +642,21 @@ every session our policy correctly escalates is counted against it exactly
 as if it had been allowed outright, which structurally penalises the one
 thing none of the five baselines can do at all.
 
-We therefore built the fair version rather than assert it would help: a
+We therefore built the fair version rather than assert it would help. A
 second threshold gives each baseline its own escalate band, fit by the
 same val-set cost sweep (now including the escalation cost term
-$c_{\text{esc}}{=}1$, matching the main objective exactly), and our
+$c_{\text{esc}}{=}1$, matching the main objective exactly). Our
 policy's own escalate rate is credited rather than counted as a miss for
 both its default and tuned points. The result does \emph{not} favour us:
 logistic regression reaches cost $1.46$, the decision tree $1.47$, the MLP
 $1.44$, gradient boosting $1.78$, and random forest $2.26$ (still
 markedly worse than the simpler three, though no longer via a fully
-collapsed escalate band as in the run discussed above), while our policy
+collapsed escalate band as in the run discussed above). Our policy
 reaches $3.53$ (default) and $3.45$ (tuned) -- the gap narrows only
 slightly and does not reverse for any of the five. Figure~\ref{fig:baseline-costs}
 plots both framings side by side, alongside a sixth learned method
-(\S\ref{sec:learned-escalate}); for the five baselines here, the escalate
-credit moves every one's cost down, but the ranking among them is
+(\S\ref{sec:learned-escalate}). For the five baselines here, the escalate
+credit moves every one's cost down; however, the ranking among them is
 unchanged.
 
 \begin{figure*}[t]
@@ -670,8 +674,8 @@ not just our policy.}
 
 Figure~\ref{fig:baseline-radar} gives the full shape of each method's
 error profile, not just the cost scalar Figure~\ref{fig:baseline-costs}
-reduces it to: random forest's narrow escalate band and inflated
-over-contain rate are visible directly, and logistic regression, the
+reduces it to. Random forest's narrow escalate band and inflated
+over-contain rate are visible directly. Logistic regression, the
 decision tree, the MLP, and the new learned-monotonic method
 (\S\ref{sec:learned-escalate}) are visibly close across all four axes,
 not only in the cost each of them happens to reach.
@@ -695,20 +699,21 @@ independently-thresholded signals. The learned baselines' escalate bands,
 by contrast, are simply their own predicted-probability's ambiguity
 region: wherever the model itself is unsure, regardless of why. At
 $\tau_{\text{high}}{=}0.7$ our policy escalates only $0.5\%$ of test
-sessions; even tuned, $34.0\%$ -- while the logistic-regression and MLP
+sessions; even tuned, $34.0\%$. The logistic-regression and MLP
 escalate bands alone cover $44.1\%$ and $47.7\%$ respectively, gradient
 boosting $35.0\%$, and random forest, the narrowest of the five, $19.9\%$.
-On real, non-separable data, a single learned ambiguity region evidently
+On non-separable data, a single learned ambiguity region evidently
 hedges far more effectively than our rule's conjunction of two
 separately-thresholded signals -- when the underlying model learns an
-effective one; random forest's comparatively narrow band is why it is the
+effective one. Random forest's comparatively narrow band is why it is the
 baseline that benefits least from the fair framing. This is a genuine
 limitation of the policy's \emph{structure}, not merely its threshold
-values: by Lemma~2 (\S\ref{sec:design}), TPE-style tuning of $\Theta$ (as
+values. By Lemma~2 (\S\ref{sec:design}), TPE-style tuning of $\Theta$ (as
 used elsewhere in this work) can move $\tau_{\text{med}}, \tau_{\text{high}},
-\kappa$, but can never reproduce a linear-score threshold band such as the
-logistic-regression baseline's, whose own fitted weights on this data are
-$w_{\text{risk}}{=}8.14$, $w_{\text{uncertainty}}{=}{-}0.47$ -- the gap is
+\kappa$. However, it can never reproduce a linear-score threshold band
+such as the logistic-regression baseline's, whose own fitted weights on
+this data are
+$w_{\text{risk}}{=}8.14$, $w_{\text{uncertainty}}{=}{-}0.47$. The gap is
 structural, not a tuning shortfall. \S\ref{sec:learned-escalate}
 tests the most concrete next step this comparison points to -- learning
 the joint decision boundary directly -- rather than only naming it.
@@ -716,12 +721,12 @@ the joint decision boundary directly -- rather than only naming it.
 This structural gap is not only a property of our own design choice --
 independent, corroborating evidence for it already exists in the base
 framework we build on. We consume Agentic SABRE's score-pool contract
-unmodified, but our Zero Trust policy's \textsc{Escalate} rule
+unmodified. However, our Zero Trust policy's \textsc{Escalate} rule
 (\S\ref{sec:design}) is a genuine redesign of, not a continuation of, its
 own triage logic. Agentic SABRE's own hand-tuned policy escalates on
 $p\geq\tau$ \emph{or} $\sigma>\kappa$ -- either signal alone triggers it,
 with an escalation threshold ($\tau{=}0.396$) set far below its separate
-auto-contain threshold ($\tau_{\text{high}}{=}0.905$) -- and reports a
+auto-contain threshold ($\tau_{\text{high}}{=}0.905$). It reports a
 $52.8\%$ escalation rate under this rule on its own validation population.
 That is: the base framework's own already-tuned triage rule was, by
 construction, closer in shape to the single-ambiguity-region behaviour our
@@ -729,30 +734,31 @@ learned baselines independently rediscover than the attestation-integrated
 AND-conjunction we redesigned it into. We introduced the conjunction
 deliberately, to make \textsc{Escalate} mean ``both signals agree
 something is wrong,'' not ``either one is unsure'' -- a reasonable design
-goal in isolation, but this comparison is evidence that goal came at a real
-cost in real-data triage effectiveness, not a hypothetical one.
+goal in isolation. However, this comparison is evidence that goal came
+at a genuine cost in real-data triage effectiveness, not a hypothetical
+one.
 
 \subsection{Testing the Fix: A Learned, Monotonic Escalate Boundary}
 \label{sec:learned-escalate}
 We built and tested the concrete next step named above rather than leave
 it as a suggestion. Two design choices matter and are stated precisely.
 First, the input is 3-D, not the 2-D $(r,u)$ the policy and the five
-baselines above use: we add the real Mondrian conformal ambiguity flag
+baselines above use: we add the Mondrian conformal ambiguity flag
 (\S\ref{sec:conformal-eval}'s $\alpha{=}0.05$ calibration, reused
-directly, not recomputed), currently consumed by the policy only
-narrowly (\textsc{Quarantine}'s $|c|{=}1$ check), routed here into the
-\textsc{Escalate} decision instead. Second, the model is a
+directly, not recomputed). This flag is currently consumed by the policy
+only narrowly (\textsc{Quarantine}'s $|c|{=}1$ check); here, we route it
+into the \textsc{Escalate} decision instead. Second, the model is a
 monotonic-constrained gradient-boosted classifier (\texttt{scikit-learn}'s
 \texttt{HistGradientBoostingClassifier}, \texttt{monotonic\_cst}$=[1,1,1]$):
 increasing risk, increasing uncertainty, or becoming conformally
 ambiguous can only ever push the prediction toward \textsc{Escalate},
 never away from it. This is a load-bearing constraint, not an
-incidental one -- an unconstrained learned boundary could in principle
-de-escalate as risk increases in some region, which is not an
-acceptable property for a policy deciding key release regardless of its
-aggregate cost. Evaluated under the identical protocol as the five
-baselines above: fit on the real validation set, thresholded by the same
-sweep, scored on the same held-out, family-shifted test set.
+incidental one. An unconstrained learned boundary could in principle
+de-escalate as risk increases in some region -- not an acceptable
+property for a policy deciding key release, regardless of its aggregate
+cost. Evaluated under the identical protocol as the five baselines
+above: fit on the validation set, thresholded by the same sweep, scored
+on the same held-out, family-shifted test set.
 
 The result, reported as measured: this does not close the gap. Binary
 cost $1.70$, fair 3-way cost $1.45$ -- matching, not beating, the
@@ -763,19 +769,19 @@ $3.52$/$3.53$ (default) or $3.11$/$3.45$ (tuned). Its escalate rate
 behaviour the simple baselines already exhibit, despite the extra
 conformal-ambiguity input and the monotonicity constraint. This is
 informative, not a null result to set aside: it rules out two natural
-explanations for why our policy loses -- that the baselines simply have
-access to information our rule ignores, or that a stronger, properly
+explanations for why our policy loses. Either the baselines simply have
+access to information our rule ignores, or a stronger, properly
 constrained model class would do meaningfully better than a plain
 logistic regression -- neither holds here. What remains, and what this
 now six-way comparison of learned alternatives converges on, is the
-AND-conjunction's shape itself: any single learned threshold on any
+AND-conjunction's shape itself. Any single learned threshold on any
 reasonable scoring function of $(r,u)$ or $(r,u,c)$ beats a fixed
 AND-of-two-independent-thresholds rule by roughly the same margin,
 regardless of how that scoring function is built or what it is given to
 see. Closing the remaining gap would mean abandoning the AND-conjunction's
-structural guarantee, not tuning around it -- a real design trade-off we
-state plainly rather than resolve by fiat, since this comparison shows it
-has a measured cost, not a hypothetical one.
+structural guarantee, not tuning around it -- a genuine design trade-off
+we state plainly rather than resolve by fiat, since this comparison
+shows it has a measured cost, not a hypothetical one.
 
 \subsection{Robustness and Latency}
 Against the real backend (\S\ref{sec:real-attestation}), not the
@@ -788,18 +794,18 @@ expected PCR value. Both match the simulator's own $100\%$ figures
 reported earlier in this project's development, now confirmed against a
 real TPM command sequence rather than assumed to transfer.
 
-Real \texttt{TPM2\_Quote}-plus-verify round-trip latency, measured over $50$
+\texttt{TPM2\_Quote}-plus-verify round-trip latency, measured over $50$
 trials via subprocess-per-operation \texttt{tpm2-tools} CLI calls (a
 realistic integration pattern, not a micro-optimised persistent-session
 one): median $127.7\,\text{ms}$, mean $125.8\,\text{ms}$, p95
 $195.1\,\text{ms}$, p99 $199.1\,\text{ms}$. This is roughly four orders of
 magnitude above the pure-software policy-fusion latency ($19.7\,\mu$s
-median, measured separately) and is dominated by process-spawn and
-TCP-socket overhead per CLI invocation, not by TPM computation itself; a
+median, measured separately), and is dominated by process-spawn and
+TCP-socket overhead per CLI invocation, not by TPM computation itself. A
 persistent TSS2 session would very likely be substantially faster, which
 we flag as an open measurement rather than claim. What this number does
 establish is the one this paper previously could only estimate from a
-citation: real attestation cost is not negligible relative to policy-fusion
+citation: attestation cost is not negligible relative to policy-fusion
 cost, and any deployment latency budget must account for it explicitly
 rather than assume it away.
 
@@ -809,33 +815,33 @@ Discussion and Limitations previously listed this as untested; it no
 longer is. Threat model, stated precisely: an attacker who controls the
 guest OS crafts telemetry for the current session to evade the
 behavioural detector \emph{on an otherwise trusted platform}
-($a{=}1$) -- this experiment is entirely within the $a{=}1$ branch and
+($a{=}1$). This experiment is entirely within the $a{=}1$ branch and
 says nothing new about Proposition~1, which concerns only the $a{=}0$
 branches and is untouched by anything here. The only per-session,
 telemetry-derived component an attacker can influence is the Behavioural
-agent's input feature vector; Semantic and Knowledge scores are fixed
+agent's input feature vector. Semantic and Knowledge scores are fixed
 corpus-mean/lookup fills independent of this session's telemetry
 (\S\ref{sec:three-agent}), so they are not attack surface under this
 threat model.
 
-We attack the real Behavioural CNN checkpoint with feature-space
+We attack the Behavioural CNN checkpoint with feature-space
 $L_\infty$ PGD, gradients averaged over $8$ stochastic MC-Dropout forward
 passes per step (Expectation over Transformation) rather than a single
-pass: attacking a stochastic defense with a naive single-pass gradient is
+pass. Attacking a stochastic defense with a naive single-pass gradient is
 exactly the failure mode Athalye et al.\ document as giving defenses a
 false sense of security that does not survive a properly estimated
 gradient \cite{athalye2018obfuscated}, and we do not want our own null
 result to rest on that mistake. The attack objective and update rule
 follow standard PGD \cite{madry2018towards}. The resulting adversarial
-(risk, uncertainty) is propagated through the real, unmodified
+(risk, uncertainty) is propagated through the unmodified
 \texttt{peer\_consult} and CTGAN-retrained fusion MLP forward pipeline
 (\S\ref{sec:three-agent}'s exact procedure, not a re-implementation),
-then through the real Zero Trust policy engine with real Mondrian
-conformal sets (\S\ref{sec:conformal-eval}), so what we measure is
-whether the perturbation flips the \emph{operational} decision, not just
-a raw probability crossing $0.5$.
+then through the Zero Trust policy engine with Mondrian
+conformal sets (\S\ref{sec:conformal-eval}). What we measure is
+therefore whether the perturbation flips the \emph{operational} decision,
+not just a raw probability crossing $0.5$.
 
-On all $5{,}836$ real ransomware-labelled family-holdout test windows,
+On all $5{,}836$ ransomware-labelled family-holdout test windows,
 the unperturbed caught rate (\textsc{Quarantine} or \textsc{Escalate}) is
 $34.4\%$, matching Table~\ref{tab:three-agent}. At a perturbation budget
 of $\epsilon{=}0.1$ standard deviations per feature -- small, and well
@@ -843,12 +849,12 @@ within what an attacker manipulating its own telemetry could plausibly
 reach -- the caught rate collapses to $11.0\%$ ($68.4\%$ of originally-
 caught sessions evade). At $\epsilon{=}0.25$, caught drops to $0.6\%$
 ($98.4\%$ evasion); at $\epsilon{\geq}0.5$, to $0\%$. Figure~\ref{fig:adversarial}
-plots this against mean epistemic uncertainty at the same budgets: far
+plots this against mean epistemic uncertainty at the same budgets. Far
 from spiking as a defence would need it to, uncertainty \emph{decreases}
 as the attack strengthens ($0.137\to0.139\to0.104\to0.075\to0.071$) --
 the adversarial examples make the model more confidently wrong, not more
 visibly uncertain. We report this as what it is: the uncertainty gate
-offers no real protection against this attack, confirmed empirically, not
+offers no protection against this attack, confirmed empirically, not
 merely a theoretical risk we declined to test.
 
 \begin{figure}[t]
@@ -862,17 +868,17 @@ detector's collapse.}
 \end{figure}
 
 Figure~\ref{fig:tsne} visualises what the decision-level collapse above
-looks like at the feature-geometry level, on the real $16$-D
-Behavioural input space $t$-SNE projects: benign and (unperturbed)
+looks like at the feature-geometry level, on the $16$-D
+Behavioural input space $t$-SNE projects. Benign and (unperturbed)
 ransomware windows already overlap substantially before any attack --
 consistent with a non-saturated $0.678$ AUROC, not a clean separation an
 attack has to cross. We checked, rather than assumed, whether the
-adversarial windows move toward the benign population as a result:
-mean Euclidean distance from adversarial ransomware windows to the
+adversarial windows move toward the benign population as a result.
+Mean Euclidean distance from adversarial ransomware windows to the
 benign centroid, in the original (non-projected) feature space, is
 $3.646$, against $3.643$ for unperturbed ransomware windows --
 statistically indistinguishable. The attack does not make ransomware
-telemetry look benign in aggregate; it exploits the classifier's
+telemetry look benign in aggregate. It exploits the classifier's
 specific, non-linear decision boundary in a way that has no analogue in
 simple feature-space distance, which is exactly why a distance-based or
 centroid-based anomaly check would not catch it either.
@@ -891,20 +897,19 @@ check above.}
 
 Scope, disclosed as precisely as the rest of this paper's real-vs-not
 distinctions: this is a feature-space attack (perturbing the already-
-extracted feature vector), not a problem-space attack (crafting real raw
+extracted feature vector), not a problem-space attack (crafting raw
 storage/memory-access telemetry that a real collector would extract into
-this perturbation) -- the latter is a materially harder, separate
+this perturbation). The latter is a materially harder, separate
 question this experiment does not answer, and we do not claim it does.
-What this experiment does establish, on real data against a real
-checkpoint rather than as an assumed risk: within the $a{=}1$ branch, an
-attacker able to shape their own telemetry can very likely evade the
-behavioural detector at a small perturbation budget, and the uncertainty
-signal this paper's policy also gates on will not catch it. Attestation
-independence (Proposition~1) remains the one property this specific
-attack cannot touch, because it targets a signal Proposition~1 does not
-depend on -- but that guarantee only engages when attestation itself
-fails, which this attack does not attempt and this experiment does not
-claim to defeat.
+What this experiment does establish, on real data rather than as an
+assumed risk: within the $a{=}1$ branch, an attacker able to shape their
+own telemetry can very likely evade the behavioural detector at a small
+perturbation budget. The uncertainty signal this paper's policy also
+gates on will not catch it either. Attestation independence
+(Proposition~1) remains the one property this specific attack cannot
+touch, because it targets a signal Proposition~1 does not depend on.
+However, that guarantee only engages when attestation itself fails, which this
+attack does not attempt and this experiment does not claim to defeat.
 
 \section{Related Work}
 
@@ -924,19 +929,19 @@ with all three agents together, on real data -- in
 
 \textbf{Zero Trust architectures.} NIST SP 800-207 \cite{rose2020zerotrust}
 formalises Zero Trust primarily for network and resource access
-control; \S\ref{sec:design} instantiates the same continuous,
+control. \S\ref{sec:design} instantiates the same continuous,
 per-session principle for a different resource -- cryptographic key
 release -- gated on hardware attestation rather than network identity or
 device posture alone.
 
 \textbf{Hardware attestation and protected VMs.} TPM 2.0
-\cite{tcg2019tpm} defines the measure/quote/seal primitives our real
+\cite{tcg2019tpm} defines the measure/quote/seal primitives our
 backend (\S\ref{sec:real-attestation}) exercises through the genuine
-protocol; Parno \cite{parno2008bootstrapping} formalises the bootstrapping
+protocol. Parno \cite{parno2008bootstrapping} formalises the bootstrapping
 problem our threat model inherits -- measurement completeness and
 baseline correctness are assumptions outside the protocol.
 Virtualising the TPM \cite{berger2006vtpm} extends this to many
-co-located VMs, the setting our real backend targets. AMD SEV-SNP
+co-located VMs, the setting our backend targets. AMD SEV-SNP
 \cite{amd2020sevsnp} and Intel TDX \cite{intel2022tdx} extend whole-VM
 confidentiality/integrity further, reducing hypervisor visibility -- the
 tension motivating in-boundary telemetry over externally inspected
@@ -949,12 +954,12 @@ leaves implicit.
 
 \textbf{Conformal prediction as a safety gate.} Conformal prediction
 \cite{vovk2005conformal} gives prediction sets with a distribution-free
-coverage guarantee rather than a point estimate; we use its
+coverage guarantee rather than a point estimate. We use its
 single-class-versus-ambiguous distinction as an independent gate alongside
-risk and uncertainty, calibrated for real on real data
+risk and uncertainty, calibrated on real data
 (\S\ref{sec:conformal-eval}) rather than left as a threshold-based
 placeholder. Sequential conformal prediction has similarly been applied
-to trajectory anomaly detection \cite{laxhammar2011conformal}; our real
+to trajectory anomaly detection \cite{laxhammar2011conformal}. Our
 Mondrian calibration applies the same conformal machinery to a
 security-relevant coverage-under-distribution-shift question
 (family-holdout ransomware, not trajectories), with an honestly reported
@@ -968,8 +973,8 @@ secures ML execution inside a TEE/PVM, whereas we fuse an ML detector's
 \textbf{Attestation-based secret provisioning.} Parma gates a confidential
 container group's execution and secret access on an attested execution
 policy \cite{johnson2023parma} -- the same policy-gated-secret-release
-pattern our key broker implements (\S\ref{sec:key-lifecycle}), but for
-containers rather than a behavioural-risk-fused VM policy; we are not
+pattern our key broker implements (\S\ref{sec:key-lifecycle}). However,
+it targets containers rather than a behavioural-risk-fused VM policy. We are not
 aware of prior work that additionally conditions release on a fused
 behavioural-risk-and-uncertainty signal alongside attestation.
 
@@ -983,47 +988,48 @@ monitoring.
 
 \textbf{Risk-adaptive access control.} RAdAC frameworks
 \cite{kandala2011radac} adjust access decisions to contextual risk, the
-same motivating idea behind our policy's risk/uncertainty buckets --
-but existing RAdAC work composes platform trust as one more continuous
-risk factor to blend, not as an independent, hard-gating signal the way
-our attestation branch does. This is not only an architectural
-preference: Proposition~1 (\S\ref{sec:design}) proves attestation
-failure overrides every risk-based outcome unconditionally, for any
-threshold setting, which a continuously-blended risk score cannot
-reproduce by construction -- blending platform trust into such a score,
-RAdAC-style, necessarily leaves room for a sufficiently low risk reading
-to outweigh a failed attestation, which our design rules out entirely
-rather than merely tunes against. Lemma~2 shows the same structural
-tension recurs one level down, inside the attested branch itself: the
-policy's risk-and-uncertainty conjunction is provably inexpressible by
-any single score blending the same two signals, so the cost of
-hard-gating (\S\ref{sec:evaluation}) is not confined to the attestation
+same motivating idea behind our policy's risk/uncertainty buckets.
+However, existing RAdAC work composes platform trust as one more
+continuous risk factor to blend, not as an independent, hard-gating
+signal the way our
+attestation branch does. This is not only an architectural preference:
+Proposition~1 (\S\ref{sec:design}) proves attestation failure overrides
+every risk-based outcome unconditionally, for any threshold setting --
+something a continuously-blended risk score cannot reproduce by
+construction. Blending platform trust into such a score, RAdAC-style,
+necessarily leaves room for a sufficiently low risk reading to outweigh a
+failed attestation, which our design rules out entirely rather than
+merely tunes against. Lemma~2 shows the same structural tension recurs
+one level down, inside the attested branch itself: the policy's
+risk-and-uncertainty conjunction is provably inexpressible by any single
+score blending the same two signals. The cost of hard-gating
+(\S\ref{sec:evaluation}) is therefore not confined to the attestation
 boundary alone.
 
 No prior work we are aware of fuses behavioural risk, epistemic
 uncertainty, hardware attestation, and conformal coverage into one policy
-for protected virtualised workloads, evaluated with a real attestation
-backend, a real fused detector, and real learned baselines rather than
-simulation throughout. We do not treat this gap as self-evidently a
-contribution -- the real-data evaluation in \S\ref{sec:evaluation}, not
-this list of adjacent literature, is what has to demonstrate the
+for protected virtualised workloads. We evaluate this combination with a
+real attestation backend, a fused detector, and learned baselines rather
+than simulation throughout. We do not treat this gap as
+self-evidently a contribution -- the evaluation in \S\ref{sec:evaluation},
+not this list of adjacent literature, is what has to demonstrate the
 combination is necessary and that it works.
 
 \section{Discussion and Limitations}
-This work is more empirically grounded than a purely simulated study --
-real fused detection (AUROC $0.678$, family-holdout), real conformal
-calibration, real learned baselines, a real adversarial-robustness
-evaluation, and real TPM attestation all replace a prior version's
-simulated or citation-based counterparts -- but several limitations
-remain, stated plainly rather than implied away.
+This work is more empirically grounded than a purely simulated study.
+Fused detection (AUROC $0.678$, family-holdout), conformal
+calibration, learned baselines, an adversarial-robustness
+evaluation, and TPM attestation all replace a prior version's
+simulated or citation-based counterparts with real, measured results.
+Several limitations remain, stated plainly rather than implied away.
 
 \textbf{Nothing in this paper ran inside a Protected VM.} \texttt{swtpm}
-is a real TPM 2.0 implementation exercised through the real command
-protocol, not a timing or behavioural model of one -- but every
+is a real TPM 2.0 implementation exercised through the genuine command
+protocol, not a timing or behavioural model of one. However, every
 experiment in this paper, including this one, ran as an ordinary host
 process on bare-metal Linux, not inside any virtual machine, confidential
 or otherwise. No hypervisor-enforced isolation was exercised, and no
-SEV-SNP or TDX attestation report was ever generated: the CVM-report half
+SEV-SNP or TDX attestation report was ever generated. The CVM-report half
 of the attestation composition this design specifies
 (\S\ref{sec:attestation-composition}) is validated here as an
 architecture, not as running code. ``Protected Virtual Machine''
@@ -1046,12 +1052,12 @@ since we consume the base framework's score-pool output rather than
 retrain the underlying detector. This is a deliberate scope boundary,
 not an omission: Lemma~2's structural finding depends only on the shape
 of the policy's \textsc{Escalate} rule relative to \emph{any} scoring
-function over $(r,u)$, not on which detector produces $(r,u)$, so a
+function over $(r,u)$, not on which detector produces $(r,u)$. A
 custom, higher-AUROC detector built specifically for this paper would
-narrow the finding's generality rather than strengthen it.
+therefore narrow the finding's generality rather than strengthen it.
 
 \textbf{The behavioural detector has a demonstrated, undefended
-adversarial vulnerability.} \S\ref{sec:adversarial}'s real
+adversarial vulnerability.} \S\ref{sec:adversarial}'s
 Expectation-over-Transformation PGD evaluation shows the caught rate
 collapses from $34\%$ to $0\%$ at a small feature-space perturbation
 budget, with the uncertainty gate failing to compensate -- no longer a
@@ -1060,8 +1066,8 @@ adversarial training, input sanitisation, and certified robustness for
 the behavioural agents are concrete, unstarted next steps. The attack
 tested is feature-space only, not the harder problem-space question of
 whether a real collector's own feature extraction is invertible enough
-for an attacker to realise this exact perturbation from raw telemetry --
-that gap remains open. Attestation independence (Proposition~1) is the
+for an attacker to realise this exact perturbation from raw telemetry.
+That gap remains open. Attestation independence (Proposition~1) is the
 one property this specific attack does not touch, but only because the
 attack does not attempt to defeat attestation, not because the
 vulnerability is otherwise contained.
@@ -1072,35 +1078,37 @@ baseline comparison, corroborated by the base framework's own triage
 rule, shows our attestation-integrated \textsc{Escalate} design (risk
 AND uncertainty) costs more on real data than a single learned ambiguity
 region. We report this because it is true, not because it is
-comfortable -- and went further than naming a fix: \S\ref{sec:learned-escalate}
-builds and tests a monotonic-constrained learned boundary on the same
-signal, which does not close the gap either. The attestation-gated
+comfortable. We also went further than naming a fix:
+\S\ref{sec:learned-escalate} builds and tests a monotonic-constrained
+learned boundary on the same signal, which does not close the gap
+either. The attestation-gated
 \textsc{DenyKey} invariant holds regardless throughout. Closing the
 remaining gap requires abandoning the AND-conjunction's structural
 guarantee, not enriching what feeds it.
 
 \textbf{The TOCTOU mitigation is designed and its primitive validated, not
 yet fully deployed.} \texttt{TPM2\_PCR\_Extend} against telemetry-window
-hashes works exactly as the design requires (\S\ref{sec:evaluation}), but
-we have not yet wired a running in-guest collector to it end-to-end nor
-measured real detection delay under the four-scenario threat model
-(\S\ref{sec:toctou-mitigation}); the primitive is proven, the full
+hashes works exactly as the design requires (\S\ref{sec:evaluation}).
+However, we have not yet wired a running in-guest collector to it
+end-to-end, nor measured detection delay under the four-scenario threat
+model
+(\S\ref{sec:toctou-mitigation}). The primitive is proven; the full
 mitigation is not yet evaluated as a system.
 
 \textbf{Key lifecycle is a design, not an implementation.} Session-bound
 ephemeral keys and broker-side revocation (\S\ref{sec:key-lifecycle}) are
-specified precisely enough to be evaluable, but no key broker has been
-built or tested against this design in this work.
+specified precisely enough to be evaluable. However, no key broker has
+been built or tested against this design in this work.
 
 \textbf{Data remains a research testbed, not production telemetry.}
-RanSMAP captures real ransomware and benign execution, but in a controlled
-environment, not live deployment traffic -- a limitation of the dataset
+RanSMAP captures real ransomware and benign execution. However, this is in
+a controlled environment, not live deployment traffic -- a limitation of the dataset
 itself, unchanged by anything in this paper.
 
 None of these limitations affect the one property we treat as
 non-negotiable rather than tunable: attestation failure overrides
 risk-based reasoning by construction (Proposition~1, \S\ref{sec:design}),
-confirmed at $100\%$ against real, family-shifted classifier output and a
+confirmed at $100\%$ against family-shifted classifier output and a
 real TPM command sequence alike.
 
 \section{Conclusion}
@@ -1110,18 +1118,18 @@ attestation backend, fused detector, conformal calibration, and
 adversarial robustness are each replaced with a real implementation in
 place of simulation. The
 machine-learned half of the design does not hold up as well as a purely
-simulated evaluation would suggest: real Mondrian conformal calibration
-exposes a genuine coverage failure under distribution shift; a real,
+simulated evaluation would suggest. Real Mondrian conformal calibration
+exposes a genuine coverage failure under distribution shift. A
 five-baseline comparison shows a directly learned decision boundary
 beats our own attestation-integrated policy on the identical fused
 signal, with the mechanism traced rather than left unexplained
-(\S\ref{sec:evaluation}); and a real adversarial-robustness evaluation
+(\S\ref{sec:evaluation}). And a real adversarial-robustness evaluation
 shows the behavioural detector's own uncertainty gate offers no
 protection against a small, properly-constructed perturbation
 (\S\ref{sec:adversarial}). The hardware-attested half holds up
 unweakened by any of this: a real TPM 2.0 backend -- key creation, PCR
 extension, signed quoting, independent verification against
-\texttt{swtpm} -- achieves $100\%$ real replay and tamper detection, at a
+\texttt{swtpm} -- achieves $100\%$ replay and tamper detection, at a
 measured, not estimated, latency cost.
 
 That asymmetry is this paper's finding, not an afterthought: the
