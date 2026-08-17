@@ -388,22 +388,39 @@ telemetry stream is tampered with at any point after session $i$'s
 attestation, the tampering is reflected in $\mathrm{PCR}_{\text{tel}}$ no
 later than session $i{+}1$'s quote.}
 
-\textit{Proof sketch.} $\mathrm{PCR}_{\text{tel}}$ is a Merkle-chain-style
+\textit{Proof.} $\mathrm{PCR}_{\text{tel}}$ is a Merkle-chain-style
 accumulator, $\mathrm{PCR}_{\text{tel}} \gets
 H(\mathrm{PCR}_{\text{tel}}\,\|\,H(\text{window}))$, extended once per
-telemetry window read. Any window substituted, suppressed, or reordered
-after session $i$'s quote changes the accumulator's input sequence,
-which -- by the collision resistance of $H$ -- changes
-$\mathrm{PCR}_{\text{tel}}$'s value with overwhelming probability.
+telemetry window read, so after $m$ windows $w_1,\dots,w_m$ its value is
+the iterated digest $D(w_1,\dots,w_m)$. Let $w_1,\dots,w_m$ be the honest
+sequence read since session $i$'s quote, and suppose an adversary
+substitutes, suppresses, or reorders windows from index $j\leq m$ onward,
+producing a distinct sequence $w_1,\dots,w_{j-1},w_j',\dots,w_{m'}'$ that
+agrees with the honest one only on its first $j{-}1$ elements. The
+verifier already holds $D(w_1,\dots,w_{j-1})$ as a fixed value (extended
+at or before session $i$'s quote); evading detection at session
+$i{+}1$'s quote requires this distinct suffix to reproduce the
+\emph{same}, already-fixed final digest $D(w_1,\dots,w_m)$ -- a
+second-preimage instance on the iterated construction, not a collision
+search, since the target digest is fixed before the adversary chooses
+the substitute suffix. Modelling $H$ as a random oracle with $n$-bit
+output, any fixed target is hit by a given alternate input with
+probability $2^{-n}$ per attempt, so the tampering is reflected in
+$\mathrm{PCR}_{\text{tel}}$ with probability at least $1-2^{-n}$.
 Session $i{+}1$'s quote covers the current $\mathrm{PCR}_{\text{tel}}$, so
-the verifier observes the mismatch at that quote, at the latest. $\square$
+the verifier observes the mismatch at that quote, at the latest, except
+with probability $2^{-n}$. $\blacksquare$
 
 This bounds exposure to one session's worth of telemetry ($T_{\text{window}}$
-seconds), not to zero: Lemma 1 is a claim about \emph{when} tampering
-becomes detectable, not that it is detected instantaneously, and we do not
-overstate it as such. It is the formal counterpart of the empirical
-$100\%$ PCR-tamper detection rate in \S\ref{sec:evaluation} -- that
-result shows detection happens; this lemma is why it must, and by when.
+seconds), not to zero, and only up to $H$'s negligible second-preimage
+failure probability $2^{-n}$: Lemma 1 is a claim about \emph{when}
+tampering becomes detectable, not that it is detected instantaneously or
+with certainty, and we do not overstate it as such. It is the formal
+counterpart of the empirical $100\%$ PCR-tamper detection rate in
+\S\ref{sec:evaluation} -- that result shows detection happens on the real
+tampering our experiments construct, not that the cryptographic failure
+probability is exactly zero; this lemma is why detection must happen up
+to that bound, and by when.
 
 The policy's threshold selection is a cost-sensitive minimisation, stated
 precisely so it is optimisable rather than left implicit:
