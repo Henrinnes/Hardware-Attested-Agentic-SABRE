@@ -1,13 +1,14 @@
-"""Radar/spider chart: all seven methods (five baselines + our policy at
+"""Radar/spider chart: all eight methods (five baselines, the purpose-built
+learned-monotonic method from sec:learned-escalate, and our policy at
 both operating points) across four axes -- weighted cost, miss rate,
 over-contain rate, escalate rate -- from the fair 3-way framing
 (results/ransmap_baselines_fair3way.csv). Complements Figure 2 (which
 shows cost alone, binary vs. fair framing): this shows the full shape
 of each method's error profile, not just the single scalar it reduces
-to. Each axis is min-max normalised across the seven methods so the
-shapes are comparable; raw values are already reported in prose and
-Figure 2, this figure is for the shape of the trade-off, not for
-reading off exact numbers."""
+to. Each axis is min-max normalised across all methods so the shapes
+are comparable; raw values are already reported in prose and Figure 2,
+this figure is for the shape of the trade-off, not for reading off exact
+numbers."""
 
 from __future__ import annotations
 
@@ -32,10 +33,11 @@ AXES = [
 
 METHOD_STYLE = [
     ("logistic_regression_3way", "Logistic Regression", "#457b9d", "-"),
-    ("decision_tree_3way", "Decision Tree", "#1d3557", ":"),
+    ("decision_tree_depth3_3way", "Decision Tree", "#1d3557", ":"),
     ("random_forest_3way", "Random Forest", "#6a994e", "-"),
     ("gradient_boosting_3way", "Gradient Boosting", "#a7c957", "-"),
     ("mlp_3way", "MLP", "#bc4749", "-."),
+    ("learned_monotonic_escalate_3way", "Learned Monotonic", "#6b3fa0", "-"),
     ("our_fused_policy_default_3term", "Our Policy (default)", "#e63946", "--"),
     ("our_fused_policy_tuned_3term", "Our Policy (tuned)", "#f4a261", "--"),
 ]

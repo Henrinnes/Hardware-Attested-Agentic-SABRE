@@ -562,26 +562,28 @@ work. All five choose a single probability threshold minimising
 validation cost, then commit to a strictly binary contain-or-allow
 decision. Under this binary framing, all five outperform our fused policy
 at its default threshold ($0.7$; cost $3.52$) and even our policy re-tuned
-by the identical val-set sweep (cost $3.11$): logistic regression reaches
-cost $1.71$, the decision tree $1.69$, and the MLP $1.70$ -- but the two
+by the identical val-set sweep (cost $3.11$): logistic regression and the
+decision tree both reach cost $1.70$ and the MLP $1.72$ -- but the two
 ensembles do markedly worse than these three, random forest reaching only
-$2.75$ and gradient boosting $2.26$.
+$2.72$ and gradient boosting $2.27$.
 
 This is not the direction we expected: a stronger model class should, if
 anything, close the gap to our policy faster, not fall behind logistic
 regression and a depth-3 tree. We looked at why rather than treat it as
-noise. The random forest's own validation-set threshold search is telling:
-in the fair 3-way version below, its two thresholds collapse to the same
-value, giving it \emph{zero} escalate band -- a sign of overfitting a
-200-tree ensemble to a 2-dimensional (risk, uncertainty) validation set
-under family-shift, not a sign the ensemble found a better decision
-boundary. Gradient boosting shows a milder version of the same pattern.
-Logistic regression, the shallow tree, and the small MLP -- all
-lower-capacity relative to this 2-D input -- generalise better under
-shift than either ensemble here; we do not take this as a general claim
-that simpler models beat ensembles on this problem, only as a real,
-disclosed finding on this specific real, low-dimensional, family-shifted
-signal.
+noise, and found the mechanism is not fully stable across runs, which is
+itself part of the finding: in an earlier draw, the random forest's
+fair-3way threshold search collapsed to a single value, giving it a zero
+escalate band outright; in this run, its escalate band is present but
+still far narrower than the simpler baselines' ($19.9\%$ vs.\ $43$--$48\%$,
+below), and its miss and over-contain rates are elevated under both
+framings regardless of which behaviour appears. Gradient boosting shows the same pattern less
+severely. Logistic regression, the shallow tree, and the small MLP --
+all lower-capacity relative to this 2-D input -- generalise more reliably
+under shift than either ensemble here, in both the specific mechanism and
+its instability across runs; we do not take this as a general claim that
+simpler models beat ensembles on this problem, only as a real, disclosed
+finding -- including its own run-to-run fragility -- on this specific
+real, low-dimensional, family-shifted signal.
 
 We report all of this honestly rather than reframe it favourably, because
 the comparison is not fully fair in one specific, disclosable way: the
@@ -599,42 +601,47 @@ same val-set cost sweep (now including the escalation cost term
 $c_{\text{esc}}{=}1$, matching the main objective exactly), and our
 policy's own escalate rate is credited rather than counted as a miss for
 both its default and tuned points. The result does \emph{not} favour us:
-logistic regression reaches cost $1.45$, the decision tree $1.47$, the MLP
-$1.45$, gradient boosting $1.74$, and random forest $2.38$ (its zero
-escalate band means the fair framing barely helps it), while our policy
+logistic regression reaches cost $1.46$, the decision tree $1.47$, the MLP
+$1.44$, gradient boosting $1.78$, and random forest $2.26$ (still
+markedly worse than the simpler three, though no longer via a fully
+collapsed escalate band as in the run discussed above), while our policy
 reaches $3.53$ (default) and $3.45$ (tuned) -- the gap narrows only
 slightly and does not reverse for any of the five. Figure~\ref{fig:baseline-costs}
-plots both framings side by side: the escalate credit moves every
-learned baseline's cost down (most for the models with a real escalate
-band, least for random forest), but the ranking is unchanged.
+plots both framings side by side, alongside a sixth learned method
+(\S\ref{sec:learned-escalate}); for the five baselines here, the escalate
+credit moves every one's cost down, but the ranking among them is
+unchanged.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.85\linewidth]{figures/baseline_costs.pdf}
 \caption{Weighted cost per method under the binary contain/allow framing
-(solid) and the fair, escalate-crediting 3-way framing (hatched), for all
-five learned baselines and our policy at both operating points. The two
-ensembles (random forest, gradient boosting) underperform the three
-simpler baselines, not just our policy -- random forest's fair-framing bar
-barely moves, consistent with its collapsed (empty) escalate band.}
+(solid) and the fair, escalate-crediting 3-way framing (hatched): five
+learned baselines, a sixth learned method purpose-built to test the fix
+this comparison motivates (\textsc{Learned Monotonic}, \S\ref{sec:learned-escalate}),
+and our policy at both operating points. The two ensembles (random
+forest, gradient boosting) underperform the other four learned methods,
+not just our policy.}
 \label{fig:baseline-costs}
 \end{figure*}
 
 Figure~\ref{fig:baseline-radar} gives the full shape of each method's
 error profile, not just the cost scalar Figure~\ref{fig:baseline-costs}
-reduces it to: random forest's collapsed escalate band and inflated
-over-contain rate are visible directly, and logistic regression,
-the decision tree, and the MLP are visibly close across all four axes,
+reduces it to: random forest's narrow escalate band and inflated
+over-contain rate are visible directly, and logistic regression, the
+decision tree, the MLP, and the new learned-monotonic method
+(\S\ref{sec:learned-escalate}) are visibly close across all four axes,
 not only in the cost each of them happens to reach.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/baseline_radar.pdf}
 \caption{Cost, miss rate, over-contain rate, and escalate rate (fair
-3-way framing), min-max normalised per axis across all seven methods.
-Random forest's near-zero escalate rate and outsized over-contain rate
-are visible as a distinct shape, not just a number; logistic regression,
-the decision tree, and the MLP trace nearly the same small polygon.}
+3-way framing), min-max normalised per axis across all eight methods.
+Random forest's narrow escalate rate and outsized over-contain rate are
+visible as a distinct shape, not just a number; logistic regression, the
+decision tree, the MLP, and the learned-monotonic method
+(\S\ref{sec:learned-escalate}) trace nearly the same small polygon.}
 \label{fig:baseline-radar}
 \end{figure}
 
@@ -645,22 +652,20 @@ independently-thresholded signals. The learned baselines' escalate bands,
 by contrast, are simply their own predicted-probability's ambiguity
 region: wherever the model itself is unsure, regardless of why. At
 $\tau_{\text{high}}{=}0.7$ our policy escalates only $0.5\%$ of test
-sessions; even tuned, $34.1\%$ -- while the logistic-regression and MLP
-escalate bands alone cover $44.8\%$ and $45.0\%$ respectively, gradient
-boosting $38.3\%$, and random forest, per the collapse above, $0\%$. On
-real, non-separable data, a single learned ambiguity region evidently
+sessions; even tuned, $34.0\%$ -- while the logistic-regression and MLP
+escalate bands alone cover $44.1\%$ and $47.7\%$ respectively, gradient
+boosting $35.0\%$, and random forest, the narrowest of the five, $19.9\%$.
+On real, non-separable data, a single learned ambiguity region evidently
 hedges far more effectively than our rule's conjunction of two
-separately-thresholded signals -- when the underlying model actually
-learns one; random forest's own failure to do so here is why it is the
-one baseline that does not benefit from the fair framing. This is a
-genuine limitation of the policy's \emph{structure}, not
-merely its threshold values: TPE-style tuning of $\Theta$ (as used
-elsewhere in this work) can move $\tau_{\text{med}}, \tau_{\text{high}},
-\kappa$, but cannot change the AND-of-two-thresholds shape of the rule
-itself. We view learning the joint risk-uncertainty decision boundary
-directly, while preserving the attestation-gated \textsc{DenyKey} invariant
-untouched (\S\ref{sec:three-agent} confirms this holds regardless), as the
-most concrete next step this comparison points to.
+separately-thresholded signals -- when the underlying model learns an
+effective one; random forest's comparatively narrow band is why it is the
+baseline that benefits least from the fair framing. This is a genuine
+limitation of the policy's \emph{structure}, not merely its threshold
+values: TPE-style tuning of $\Theta$ (as used elsewhere in this work) can
+move $\tau_{\text{med}}, \tau_{\text{high}}, \kappa$, but cannot change
+the AND-of-two-thresholds shape of the rule itself. \S\ref{sec:learned-escalate}
+tests the most concrete next step this comparison points to -- learning
+the joint decision boundary directly -- rather than only naming it.
 
 This structural gap is not only a property of our own design choice --
 independent, corroborating evidence for it already exists in the base
@@ -680,6 +685,51 @@ deliberately, to make \textsc{Escalate} mean ``both signals agree
 something is wrong,'' not ``either one is unsure'' -- a reasonable design
 goal in isolation, but this comparison is evidence that goal came at a real
 cost in real-data triage effectiveness, not a hypothetical one.
+
+\subsection{Testing the Fix: A Learned, Monotonic Escalate Boundary}
+\label{sec:learned-escalate}
+We built and tested the concrete next step named above rather than leave
+it as a suggestion. Two design choices matter and are stated precisely.
+First, the input is 3-D, not the 2-D $(r,u)$ the policy and the five
+baselines above use: we add the real Mondrian conformal ambiguity flag
+(\S\ref{sec:conformal-eval}'s $\alpha{=}0.05$ calibration, reused
+directly, not recomputed), currently consumed by the policy only
+narrowly (\textsc{Quarantine}'s $|c|{=}1$ check), routed here into the
+\textsc{Escalate} decision instead. Second, the model is a
+monotonic-constrained gradient-boosted classifier (\texttt{scikit-learn}'s
+\texttt{HistGradientBoostingClassifier}, \texttt{monotonic\_cst}$=[1,1,1]$):
+increasing risk, increasing uncertainty, or becoming conformally
+ambiguous can only ever push the prediction toward \textsc{Escalate},
+never away from it. This is a load-bearing constraint, not an
+incidental one -- an unconstrained learned boundary could in principle
+de-escalate as risk increases in some region, which is not an
+acceptable property for a policy deciding key release regardless of its
+aggregate cost. Evaluated under the identical protocol as the five
+baselines above: fit on the real validation set, thresholded by the same
+sweep, scored on the same held-out, family-shifted test set.
+
+The result, reported as measured: this does not close the gap. Binary
+cost $1.70$, fair 3-way cost $1.45$ -- matching, not beating, the
+simplest baselines (logistic regression $1.70$/$1.46$, the decision tree
+$1.70$/$1.47$, the MLP $1.72$/$1.44$), and nowhere near our policy's
+$3.52$/$3.53$ (default) or $3.11$/$3.45$ (tuned). Its escalate rate
+($43.8\%$) settles into essentially the same large, single-ambiguity-region
+behaviour the simple baselines already exhibit, despite the extra
+conformal-ambiguity input and the monotonicity constraint. This is
+informative, not a null result to set aside: it rules out two natural
+explanations for why our policy loses -- that the baselines simply have
+access to information our rule ignores, or that a stronger, properly
+constrained model class would do meaningfully better than a plain
+logistic regression -- neither holds here. What remains, and what this
+now six-way comparison of learned alternatives converges on, is the
+AND-conjunction's shape itself: any single learned threshold on any
+reasonable scoring function of $(r,u)$ or $(r,u,c)$ beats a fixed
+AND-of-two-independent-thresholds rule by roughly the same margin,
+regardless of how that scoring function is built or what it is given to
+see. Closing the remaining gap would mean abandoning the AND-conjunction's
+structural guarantee, not tuning around it -- a real design trade-off we
+state plainly rather than resolve by fiat, since this comparison shows it
+has a measured cost, not a hypothetical one.
 
 \subsection{Robustness and Latency}
 Against the real backend (\S\ref{sec:real-attestation}), not the

@@ -4,7 +4,9 @@ from results/ransmap_baselines.csv and results/ransmap_baselines_fair3way.csv.
 Makes the Baselines subsection's findings visible rather than only stated
 in prose -- both that the escalate-crediting gap narrows but does not
 reverse, and that the two stronger ensembles (random forest, gradient
-boosting) underperform the simpler baselines, not just our policy."""
+boosting) underperform the other four learned methods, not just our
+policy. The sixth learned method (Learned Monotonic) is the purpose-built
+fix tested in sec:learned-escalate, not another off-the-shelf baseline."""
 
 from __future__ import annotations
 
@@ -22,10 +24,11 @@ OUT_PATH = Path(__file__).resolve().parents[2] / "paper_usenix" / "figures" / "b
 
 METHODS = [
     ("logistic_regression", "logistic_regression_3way", "Logistic\nRegression", "#457b9d"),
-    ("decision_tree_depth3", "decision_tree_3way", "Decision\nTree", "#1d3557"),
+    ("decision_tree_depth3", "decision_tree_depth3_3way", "Decision\nTree", "#1d3557"),
     ("random_forest", "random_forest_3way", "Random\nForest", "#6a994e"),
     ("gradient_boosting", "gradient_boosting_3way", "Gradient\nBoosting", "#a7c957"),
     ("mlp", "mlp_3way", "MLP", "#bc4749"),
+    ("learned_monotonic_escalate", "learned_monotonic_escalate_3way", "Learned\nMonotonic", "#6b3fa0"),
     ("our_fused_policy_default", "our_fused_policy_default_3term", "Our Policy\n(default)", "#e63946"),
     ("our_fused_policy_tuned", "our_fused_policy_tuned_3term", "Our Policy\n(tuned)", "#f4a261"),
 ]
@@ -42,7 +45,7 @@ def main():
         for row in csv.DictReader(f):
             fair_cost[row["method"]] = float(row["weighted_cost"])
 
-    fig, ax = plt.subplots(figsize=(6.8, 2.9))
+    fig, ax = plt.subplots(figsize=(7.0, 2.9))
     x = range(len(METHODS))
     width = 0.34
 
