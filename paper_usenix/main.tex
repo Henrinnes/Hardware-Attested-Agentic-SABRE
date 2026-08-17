@@ -138,7 +138,7 @@ collector whose binary hash is included in the guest's initial measurement
 (covered by the CVM attestation report/PCR digest at boot), so a passing
 attestation vouches for the collector's integrity, not just the kernel.
 The collector exports feature vectors (not raw memory) to the SABRE
-inference agents.
+inference agents \cite{kabuye2026sabre}.
 
 \textbf{Where SABRE executes.} The Behavioural/Semantic/Knowledge agents
 and the Decision MLP can run either (a) inside the guest, alongside the
@@ -282,7 +282,10 @@ which this mitigation depends on, is validated in \S\ref{sec:evaluation}.
 \label{sec:design}
 
 \subsection{Zero Trust Fusion Architecture}
-Two independent evidence paths feed the policy engine: an untrusted,
+Following NIST SP 800-207's Zero Trust model \cite{rose2020zerotrust} --
+continuous, per-session trust evaluation rather than perimeter-based
+access control -- two independent evidence paths feed the policy engine:
+an untrusted,
 monitored path (guest telemetry $\to$ SABRE score pool, producing fused
 risk $r\in[0,1]$ and maximum epistemic uncertainty $u\in[0,1]$) and a
 trusted-computing-base path (measurement $\to$ vTPM quote $\to$ verifier,
@@ -824,10 +827,11 @@ with all three agents together, on real data -- in
 \S\ref{sec:three-agent}.
 
 \textbf{Zero Trust architectures.} NIST SP 800-207 \cite{rose2020zerotrust}
-formalises Zero Trust as continuous, per-session trust evaluation rather
-than perimeter-based access control. We instantiate this directly: every
-session is re-attested and re-scored, and a passing attestation confers no
-trust on the next session.
+formalises Zero Trust primarily for network and resource access
+control; \S\ref{sec:design} instantiates the same continuous,
+per-session principle for a different resource -- cryptographic key
+release -- gated on hardware attestation rather than network identity or
+device posture alone.
 
 \textbf{Hardware attestation and protected VMs.} TPM 2.0
 \cite{tcg2019tpm} defines the measure/quote/seal primitives our real
