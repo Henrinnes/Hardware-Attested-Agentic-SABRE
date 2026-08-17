@@ -424,7 +424,7 @@ learned one. Lemma~2 shows why no re-tuning of $\Theta$ under
 Equation~\eqref{eq:cost} can close that gap.
 
 \textbf{Lemma 2 (AND-rule inexpressibility).} \emph{Let $g(r,u) = w_r r +
-w_u u + b$ be any affine score with $w_r, w_u \neq 0$, and let
+w_u u + b$ be any affine score with $(w_r, w_u) \neq (0,0)$, and let
 $E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}}) := \{(r,u) : t_{\mathrm{lo}} \leq
 g(r,u) < t_{\mathrm{hi}}\}$ be its threshold band, for any
 $t_{\mathrm{lo}} < t_{\mathrm{hi}}$. Then $E_g(t_{\mathrm{lo}},
@@ -432,18 +432,24 @@ t_{\mathrm{hi}}) \neq E_\Theta$ for every $\Theta$, where
 $E_\Theta := \{(r,u) : r \geq \tau_{\text{high}}, u \geq \kappa\}$ is the
 policy's Escalate region (Equation~\eqref{eq:policy}, $a{=}1$ case).}
 
-\textit{Proof.} The boundary of $E_\Theta$ is the pair of axis-aligned
-rays $\{r{=}\tau_{\text{high}}, u{\geq}\kappa\}$ and
-$\{u{=}\kappa, r{\geq}\tau_{\text{high}}\}$, meeting at a right-angle
-corner. The boundary of $E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}})$ is two
-segments of the parallel lines $\{g{=}t_{\mathrm{lo}}\}$ and
-$\{g{=}t_{\mathrm{hi}}\}$, both with normal vector $(w_r, w_u)$; a line
-$w_r r + w_u u = c$ is horizontal only if $w_r{=}0$ and vertical only if
-$w_u{=}0$, so with $w_r, w_u$ both nonzero neither is axis-aligned. No
-pair of non-axis-aligned parallel lines can coincide with a right-angle
-corner of two axis-aligned rays, so the two boundaries differ everywhere
-and $E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}}) \neq E_\Theta$ for every
-$\Theta$. $\blacksquare$
+\textit{Proof.} We exhibit a point of $E_\Theta$ that leaves
+$E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}})$. Let $d = (1,1)$ if $w_r{+}w_u
+\neq 0$, and $d = (1,0)$ otherwise; the latter case forces $w_r =
+-w_u\neq0$ (since $(w_r,w_u)\neq(0,0)$), so $w\cdot d\neq0$ in both
+cases. The ray $p(t) = (\tau_{\text{high}}, \kappa) + t\,d$, $t\geq0$,
+has both coordinates non-decreasing, so $p(t)\in E_\Theta$ for every
+$t\geq0$. Along this ray, $g(p(t)) = g(\tau_{\text{high}},\kappa) +
+t\,(w\cdot d)$ is affine in $t$ with nonzero slope, so for $t$ large
+enough $g(p(t))$ leaves the bounded interval $[t_{\mathrm{lo}},
+t_{\mathrm{hi}})$ (from above if $w\cdot d{>}0$, from below if $w\cdot
+d{<}0$). Any such $p(t)$ lies in $E_\Theta \setminus E_g(t_{\mathrm{lo}},
+t_{\mathrm{hi}})$, so the two sets differ. $\blacksquare$
+
+This argument is deliberately the general one: it needs only
+$(w_r,w_u)\neq(0,0)$ -- true of any score that uses at least one of the
+two signals -- not that both weights are nonzero. The concrete baseline
+below simply instantiates the first case directly, since its own fitted
+weights give $w_r{+}w_u = 8.14 - 0.47 = 7.67 \neq 0$.
 
 Neither Proposition 1, Lemma 1, nor Lemma 2 depends on $\Theta$'s
 specific values -- that is the point: everything about \emph{which}
@@ -682,9 +688,8 @@ limitation of the policy's \emph{structure}, not merely its threshold
 values: by Lemma~2 (\S\ref{sec:design}), TPE-style tuning of $\Theta$ (as
 used elsewhere in this work) can move $\tau_{\text{med}}, \tau_{\text{high}},
 \kappa$, but can never reproduce a linear-score threshold band such as the
-logistic-regression baseline's, whose own fitted weights on this data
-($w_{\text{risk}}{=}8.14$, $w_{\text{uncertainty}}{=}{-}0.47$, both
-nonzero) place it exactly in the regime Lemma~2 covers -- the gap is
+logistic-regression baseline's, whose own fitted weights on this data are
+$w_{\text{risk}}{=}8.14$, $w_{\text{uncertainty}}{=}{-}0.47$ -- the gap is
 structural, not a tuning shortfall. \S\ref{sec:learned-escalate}
 tests the most concrete next step this comparison points to -- learning
 the joint decision boundary directly -- rather than only naming it.
