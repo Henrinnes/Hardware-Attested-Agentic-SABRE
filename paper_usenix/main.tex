@@ -73,7 +73,9 @@ and missed detection on a trusted one -- that any single-signal policy
 exhibits by construction. We establish this directly, end to end on real
 components rather than simulation: a real attestation backend (TPM 2.0
 command sequence against \texttt{swtpm}/\texttt{tpm2-tools}, not a hash
-simulator), a real, leak-safe three-agent fused detector evaluated on
+simulator -- run as a host process rather than inside a confidential VM;
+Discussion and Limitations states this scope precisely), a real,
+leak-safe three-agent fused detector evaluated on
 held-out RanSMAP (not Gaussian-calibrated populations), real Mondrian
 conformal calibration exposing a genuine coverage failure under
 distribution shift, and real learned baselines our own policy does not
@@ -1017,9 +1019,12 @@ not an environment any experiment here executed in. Our measured
 attestation latency (\S\ref{sec:evaluation}) is therefore bare-metal
 subprocess-per-call CLI overhead, not a confidential-VM deployment's
 overhead, which would very likely differ from it, and not an optimised
-persistent-session integration either. Deploying inside a real SEV-SNP or
-TDX guest and validating the full attestation composition, rather than
-assuming it, is a concrete, scoped next step, not open-ended future work.
+persistent-session integration either. Closing this gap requires three bounded, well-understood steps, not new
+science: obtain a SEV-SNP- or TDX-capable instance, generate one genuine
+CVM attestation report from inside it, and validate that report against
+the vTPM quote this paper's backend already produces. This is
+infrastructure and integration work with a known shape, scoped precisely
+enough to state here rather than left as an open-ended gap.
 
 \textbf{Detection accuracy is inherited, not fixed here.} The fused
 Decision MLP's family-holdout AUROC ($0.678$) is non-saturated -- expected
@@ -1082,8 +1087,10 @@ real TPM command sequence alike.
 
 \section{Conclusion}
 This paper tested, rather than assumed, whether an attestation-gated
-Zero Trust policy for ransomware-targeted Protected VMs holds up once
-every simulated component is replaced with a real one. The
+Zero Trust policy for ransomware-targeted Protected VMs holds up once its
+attestation backend, fused detector, conformal calibration, and
+adversarial robustness are each replaced with a real implementation in
+place of simulation. The
 machine-learned half of the design does not hold up as well as a purely
 simulated evaluation would suggest: real Mondrian conformal calibration
 exposes a genuine coverage failure under distribution shift; a real,
