@@ -420,12 +420,37 @@ Equation~\eqref{eq:cost} is not an invariant -- it is exactly the
 objective the baseline comparison in \S\ref{sec:evaluation} evaluates our
 policy against, and where our policy's minimiser under
 Equation~\eqref{eq:cost} is shown not to be competitive with a directly
-learned one.
+learned one. Lemma~2 shows why no re-tuning of $\Theta$ under
+Equation~\eqref{eq:cost} can close that gap.
 
-Neither Proposition 1 nor Lemma 1 depends on $\Theta$'s specific values --
-that is the point: everything about \emph{which} thresholds Equation~\eqref{eq:cost}
-selects is a tuned, revisitable operating point, evaluated empirically; the
-attestation-gated denial and the one-session TOCTOU bound are not.
+\textbf{Lemma 2 (AND-rule inexpressibility).} \emph{Let $g(r,u) = w_r r +
+w_u u + b$ be any affine score with $w_r, w_u \neq 0$, and let
+$E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}}) := \{(r,u) : t_{\mathrm{lo}} \leq
+g(r,u) < t_{\mathrm{hi}}\}$ be its threshold band, for any
+$t_{\mathrm{lo}} < t_{\mathrm{hi}}$. Then $E_g(t_{\mathrm{lo}},
+t_{\mathrm{hi}}) \neq E_\Theta$ for every $\Theta$, where
+$E_\Theta := \{(r,u) : r \geq \tau_{\text{high}}, u \geq \kappa\}$ is the
+policy's Escalate region (Equation~\eqref{eq:policy}, $a{=}1$ case).}
+
+\textit{Proof.} The boundary of $E_\Theta$ is the pair of axis-aligned
+rays $\{r{=}\tau_{\text{high}}, u{\geq}\kappa\}$ and
+$\{u{=}\kappa, r{\geq}\tau_{\text{high}}\}$, meeting at a right-angle
+corner. The boundary of $E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}})$ is two
+segments of the parallel lines $\{g{=}t_{\mathrm{lo}}\}$ and
+$\{g{=}t_{\mathrm{hi}}\}$, both with normal vector $(w_r, w_u)$; a line
+$w_r r + w_u u = c$ is horizontal only if $w_r{=}0$ and vertical only if
+$w_u{=}0$, so with $w_r, w_u$ both nonzero neither is axis-aligned. No
+pair of non-axis-aligned parallel lines can coincide with a right-angle
+corner of two axis-aligned rays, so the two boundaries differ everywhere
+and $E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}}) \neq E_\Theta$ for every
+$\Theta$. $\blacksquare$
+
+Neither Proposition 1, Lemma 1, nor Lemma 2 depends on $\Theta$'s
+specific values -- that is the point: everything about \emph{which}
+thresholds Equation~\eqref{eq:cost} selects is a tuned, revisitable
+operating point, evaluated empirically; the attestation-gated denial,
+the one-session TOCTOU bound, and the AND-rule's inexpressibility are
+not.
 
 \section{Implementation}
 \subsection{Real Attestation via swtpm/tpm2-tools}
@@ -654,9 +679,13 @@ separately-thresholded signals -- when the underlying model learns an
 effective one; random forest's comparatively narrow band is why it is the
 baseline that benefits least from the fair framing. This is a genuine
 limitation of the policy's \emph{structure}, not merely its threshold
-values: TPE-style tuning of $\Theta$ (as used elsewhere in this work) can
-move $\tau_{\text{med}}, \tau_{\text{high}}, \kappa$, but cannot change
-the AND-of-two-thresholds shape of the rule itself. \S\ref{sec:learned-escalate}
+values: by Lemma~2 (\S\ref{sec:design}), TPE-style tuning of $\Theta$ (as
+used elsewhere in this work) can move $\tau_{\text{med}}, \tau_{\text{high}},
+\kappa$, but can never reproduce a linear-score threshold band such as the
+logistic-regression baseline's, whose own fitted weights on this data
+($w_{\text{risk}}{=}8.14$, $w_{\text{uncertainty}}{=}{-}0.47$, both
+nonzero) place it exactly in the regime Lemma~2 covers -- the gap is
+structural, not a tuning shortfall. \S\ref{sec:learned-escalate}
 tests the most concrete next step this comparison points to -- learning
 the joint decision boundary directly -- rather than only naming it.
 
@@ -886,9 +915,13 @@ Virtualising the TPM \cite{berger2006vtpm} extends this to many
 co-located VMs, the setting our real backend targets. AMD SEV-SNP
 \cite{amd2020sevsnp} and Intel TDX \cite{intel2022tdx} extend whole-VM
 confidentiality/integrity further, reducing hypervisor visibility -- the
-tension motivating in-boundary telemetry over externally inspected memory,
-and the composition question \S\ref{sec:attestation-composition} answers
-explicitly rather than leaves implicit.
+tension motivating in-boundary telemetry over externally inspected
+memory. Open frameworks such as Keystone build customizable TEEs on
+RISC-V with their own attestation chain \cite{lee2020keystone}, a second,
+independently-verifiable reference point confirming hardware attestation
+is not a single monolithic mechanism -- the composition question
+\S\ref{sec:attestation-composition} answers explicitly rather than
+leaves implicit.
 
 \textbf{Conformal prediction as a safety gate.} Conformal prediction
 \cite{vovk2005conformal} gives prediction sets with a distribution-free
@@ -896,20 +929,17 @@ coverage guarantee rather than a point estimate; we use its
 single-class-versus-ambiguous distinction as an independent gate alongside
 risk and uncertainty, calibrated for real on real data
 (\S\ref{sec:conformal-eval}) rather than left as a threshold-based
-placeholder.
+placeholder. Sequential conformal prediction has similarly been applied
+to trajectory anomaly detection \cite{laxhammar2011conformal}; our real
+Mondrian calibration applies the same conformal machinery to a
+security-relevant coverage-under-distribution-shift question
+(family-holdout ransomware, not trajectories), with an honestly reported
+coverage failure under shift rather than an assumed guarantee.
 
 \textbf{ML and confidential computing.} Work on running ML \emph{inside}
 confidential-computing boundaries \cite{mo2024mlcc} is complementary: it
 secures ML execution inside a TEE/PVM, whereas we fuse an ML detector's
 \emph{output} with attestation status; combining both is future work.
-
-\textbf{TEE/confidential-VM attestation as its own body of work.} Beyond
-SEV-SNP and TDX (already covered), open frameworks such as Keystone build
-customizable TEEs on RISC-V with their own attestation chain
-\cite{lee2020keystone}, giving a second, independently-verifiable
-reference point for our vTPM-over-CVM composition
-(\S\ref{sec:attestation-composition}) rather than treating hardware
-attestation as a single monolithic mechanism.
 
 \textbf{Attestation-based secret provisioning.} Parma gates a confidential
 container group's execution and secret access on an attested execution
@@ -932,14 +962,6 @@ monitoring.
 same motivating idea behind our policy's risk/uncertainty buckets --
 but existing RAdAC work does not condition on hardware platform trust as
 an independent, hard-gating signal the way our attestation branch does.
-
-\textbf{Conformal anomaly detection.} Sequential conformal prediction has
-been applied to trajectory anomaly detection with a distribution-free
-coverage guarantee \cite{laxhammar2011conformal}; our real Mondrian
-calibration (\S\ref{sec:conformal-eval}) applies the same conformal
-machinery to a security-relevant coverage-under-distribution-shift
-question (family-holdout ransomware, not trajectories), with an honestly
-reported coverage failure under shift rather than an assumed guarantee.
 
 No prior work we are aware of fuses behavioural risk, epistemic
 uncertainty, hardware attestation, and conformal coverage into one policy

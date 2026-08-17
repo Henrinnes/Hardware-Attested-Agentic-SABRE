@@ -9,6 +9,7 @@ data/*
 results/*
 !results/.gitkeep
 !results/*.csv
+!results/*.json
 figures/*
 !figures/.gitkeep
 !figures/*.pdf
