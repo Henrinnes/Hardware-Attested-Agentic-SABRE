@@ -284,7 +284,7 @@ continuous, per-session trust evaluation rather than perimeter-based
 access control -- two independent evidence paths feed the policy engine:
 an untrusted,
 monitored path (guest telemetry $\to$ SABRE score pool, producing fused
-risk $r\in[0,1]$ and maximum epistemic uncertainty $u\in[0,1]$) and a
+risk $p\in[0,1]$ and maximum epistemic uncertainty $\sigma\in[0,1]$) and a
 trusted-computing-base path (measurement $\to$ vTPM quote $\to$ verifier,
 producing an attestation predicate $a\in\{0,1\}$). The two paths touch
 disjoint state and compose with no shared mutable state, so every session
@@ -293,13 +293,13 @@ over from a previous session's outcome. A conformal predictor
 (\S\ref{sec:conformal-eval}) contributes a third, independent gate: a
 prediction set $c\in\{\{B\},\{R\},\{B,R\}\}$ over Benign/Ransomware.
 Figure~\ref{fig:architecture} lays out all three paths and where each of
-$r,u,a,c$ is produced.
+$p,\sigma,a,c$ is produced.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.62\linewidth]{figures/architecture.pdf}
 \caption{Three independently-computed signals -- behavioural fusion
-$(r,u)$, conformal calibration $c$ on the same score, and hardware
+$(p,\sigma)$, conformal calibration $c$ on the same score, and hardware
 attestation $a$ on disjoint state -- converge only at the policy engine.
 The conformal gate shares its input score with the behavioural path;
 however, it contributes a separately-calibrated guarantee, not
@@ -312,11 +312,11 @@ disjoint state.}
 We state the policy as a deterministic, cost-sensitive threshold rule
 subject to a hard safety invariant -- not a learned or sequential policy,
 and not a claim of formal verification beyond the exhaustive case coverage
-checked below. The state is $s=(r,u,a,c)$; writing $\rho(r)\in\{\textsc{Low},
-\textsc{Med},\textsc{High}\}$ and $\upsilon(u)\in\{\textsc{Low},\textsc{High}\}$
+checked below. The state is $s=(p,\sigma,a,c)$; writing $\rho(p)\in\{\textsc{Low},
+\textsc{Med},\textsc{High}\}$ and $\upsilon(\sigma)\in\{\textsc{Low},\textsc{High}\}$
 for the bucketed risk/uncertainty levels against thresholds
 $\Theta=(\tau_{\text{med}},\tau_{\text{high}},\kappa)$, the policy
-$\pi_\Theta(r,u,a,c)$ is:
+$\pi_\Theta(p,\sigma,a,c)$ is:
 \begin{equation}
 \label{eq:policy}
 \resizebox{0.9\linewidth}{!}{$\displaystyle
@@ -337,13 +337,13 @@ Algorithm~\ref{alg:policy} states the same rule procedurally, exactly as
 implemented -- Equation~\eqref{eq:policy} and Algorithm~\ref{alg:policy}
 are two views of one function, not two designs.
 \begin{algorithm}[t]
-\caption{Zero Trust policy evaluation, $\pi_\Theta(r,u,a,c)$}
+\caption{Zero Trust policy evaluation, $\pi_\Theta(p,\sigma,a,c)$}
 \label{alg:policy}
 \begin{algorithmic}[1]
-\REQUIRE risk $r$, uncertainty $u$, attestation predicate $a\in\{0,1\}$, conformal set $c$, thresholds $\Theta=(\tau_{\text{med}},\tau_{\text{high}},\kappa)$
+\REQUIRE risk $p$, uncertainty $\sigma$, attestation predicate $a\in\{0,1\}$, conformal set $c$, thresholds $\Theta=(\tau_{\text{med}},\tau_{\text{high}},\kappa)$
 \ENSURE action set $\pi_\Theta$ (codomain as in Equation~\eqref{eq:policy})
-\STATE $\rho \gets \textsc{Bucket}(r; \tau_{\text{med}}, \tau_{\text{high}})$ \COMMENT{Low/Med/High}
-\STATE $\upsilon \gets \textsc{Bucket}(u; \kappa)$ \COMMENT{Low/High}
+\STATE $\rho \gets \textsc{Bucket}(p; \tau_{\text{med}}, \tau_{\text{high}})$ \COMMENT{Low/Med/High}
+\STATE $\upsilon \gets \textsc{Bucket}(\sigma; \kappa)$ \COMMENT{Low/High}
 \IF{$a = 0$}
   \IF{$\rho = \textsc{High} \land \upsilon = \textsc{Low}$}
     \RETURN $\{\textsc{DenyKey}, \textsc{Isolate}\}$
@@ -367,8 +367,8 @@ are two views of one function, not two designs.
 \ENDIF
 \end{algorithmic}
 \end{algorithm}
-\textbf{Proposition 1 (attestation dominance).} \emph{For any $(r,u,c)$, if
-$a{=}0$ then $\textsc{DenyKey}\in\pi_\Theta(r,u,a,c)$, for every
+\textbf{Proposition 1 (attestation dominance).} \emph{For any $(p,\sigma,c)$, if
+$a{=}0$ then $\textsc{DenyKey}\in\pi_\Theta(p,\sigma,a,c)$, for every
 $\Theta$.}
 
 \textit{Proof.} By inspection of Equation~\eqref{eq:policy}: the three
@@ -445,33 +445,33 @@ Equation~\eqref{eq:cost} is shown not to be competitive with a directly
 learned one. Lemma~2 shows why no re-tuning of $\Theta$ under
 Equation~\eqref{eq:cost} can close that gap.
 
-\textbf{Lemma 2 (AND-rule inexpressibility).} \emph{Let $g(r,u) = w_r r +
-w_u u + b$ be any affine score with $(w_r, w_u) \neq (0,0)$, and let
-$E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}}) := \{(r,u) : t_{\mathrm{lo}} \leq
-g(r,u) < t_{\mathrm{hi}}\}$ be its threshold band, for any
+\textbf{Lemma 2 (AND-rule inexpressibility).} \emph{Let $g(p,\sigma) = w_p p +
+w_\sigma \sigma + b$ be any affine score with $(w_p, w_\sigma) \neq (0,0)$, and let
+$E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}}) := \{(p,\sigma) : t_{\mathrm{lo}} \leq
+g(p,\sigma) < t_{\mathrm{hi}}\}$ be its threshold band, for any
 $t_{\mathrm{lo}} < t_{\mathrm{hi}}$. Then $E_g(t_{\mathrm{lo}},
 t_{\mathrm{hi}}) \neq E_\Theta$ for every $\Theta$, where
-$E_\Theta := \{(r,u) : r \geq \tau_{\text{high}}, u \geq \kappa\}$ is the
+$E_\Theta := \{(p,\sigma) : p \geq \tau_{\text{high}}, \sigma \geq \kappa\}$ is the
 policy's Escalate region (Equation~\eqref{eq:policy}, $a{=}1$ case).}
 
 \textit{Proof.} We exhibit a point of $E_\Theta$ that leaves
-$E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}})$. Let $d = (1,1)$ if $w_r{+}w_u
-\neq 0$, and $d = (1,0)$ otherwise; the latter case forces $w_r =
--w_u\neq0$ (since $(w_r,w_u)\neq(0,0)$), so $w\cdot d\neq0$ in both
-cases. The ray $p(t) = (\tau_{\text{high}}, \kappa) + t\,d$, $t\geq0$,
-has both coordinates non-decreasing, so $p(t)\in E_\Theta$ for every
-$t\geq0$. Along this ray, $g(p(t)) = g(\tau_{\text{high}},\kappa) +
+$E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}})$. Let $d = (1,1)$ if $w_p{+}w_\sigma
+\neq 0$, and $d = (1,0)$ otherwise; the latter case forces $w_p =
+-w_\sigma\neq0$ (since $(w_p,w_\sigma)\neq(0,0)$), so $w\cdot d\neq0$ in both
+cases. The ray $\gamma(t) = (\tau_{\text{high}}, \kappa) + t\,d$, $t\geq0$,
+has both coordinates non-decreasing, so $\gamma(t)\in E_\Theta$ for every
+$t\geq0$. Along this ray, $g(\gamma(t)) = g(\tau_{\text{high}},\kappa) +
 t\,(w\cdot d)$ is affine in $t$ with nonzero slope, so for $t$ large
-enough $g(p(t))$ leaves the bounded interval $[t_{\mathrm{lo}},
+enough $g(\gamma(t))$ leaves the bounded interval $[t_{\mathrm{lo}},
 t_{\mathrm{hi}})$ (from above if $w\cdot d{>}0$, from below if $w\cdot
-d{<}0$). Any such $p(t)$ lies in $E_\Theta \setminus E_g(t_{\mathrm{lo}},
+d{<}0$). Any such $\gamma(t)$ lies in $E_\Theta \setminus E_g(t_{\mathrm{lo}},
 t_{\mathrm{hi}})$, so the two sets differ. $\blacksquare$
 
 This argument is deliberately the general one: it needs only
-$(w_r,w_u)\neq(0,0)$ -- true of any score that uses at least one of the
+$(w_p,w_\sigma)\neq(0,0)$ -- true of any score that uses at least one of the
 two signals -- not that both weights are nonzero. The concrete baseline
 below simply instantiates the first case directly, since its own fitted
-weights give $w_r{+}w_u = 8.14 - 0.47 = 7.67 \neq 0$.
+weights give $w_p{+}w_\sigma = 8.14 - 0.47 = 7.67 \neq 0$.
 
 Neither Proposition 1, Lemma 1, nor Lemma 2 depends on $\Theta$'s
 specific values -- that is the point: everything about \emph{which}
@@ -589,7 +589,7 @@ guarantee. Second, comparing this data-calibrated predictor against
 the threshold-based placeholder used in the main policy evaluation
 produces \emph{zero} decision flips out of $11{,}604$ windows, and we
 traced why rather than reporting a bare null result. At the 95\%-nominal
-calibration, the ambiguous region is $r\in[0.395,0.508]$,
+calibration, the ambiguous region is $p\in[0.395,0.508]$,
 entirely below the policy's $0.7$ High-risk threshold. The Quarantine
 rule's single-class check is therefore never exercised in either the
 placeholder or the data-calibrated case -- a stronger, data-backed
@@ -742,7 +742,7 @@ one.
 \label{sec:learned-escalate}
 We built and tested the concrete next step named above rather than leave
 it as a suggestion. Two design choices matter and are stated precisely.
-First, the input is 3-D, not the 2-D $(r,u)$ the policy and the five
+First, the input is 3-D, not the 2-D $(p,\sigma)$ the policy and the five
 baselines above use: we add the Mondrian conformal ambiguity flag
 (\S\ref{sec:conformal-eval}'s $\alpha{=}0.05$ calibration, reused
 directly, not recomputed). This flag is currently consumed by the policy
@@ -775,7 +775,7 @@ constrained model class would do meaningfully better than a plain
 logistic regression -- neither holds here. What remains, and what this
 now six-way comparison of learned alternatives converges on, is the
 AND-conjunction's shape itself. Any single learned threshold on any
-reasonable scoring function of $(r,u)$ or $(r,u,c)$ beats a fixed
+reasonable scoring function of $(p,\sigma)$ or $(p,\sigma,c)$ beats a fixed
 AND-of-two-independent-thresholds rule by roughly the same margin,
 regardless of how that scoring function is built or what it is given to
 see. Closing the remaining gap would mean abandoning the AND-conjunction's
@@ -1052,7 +1052,7 @@ since we consume the base framework's score-pool output rather than
 retrain the underlying detector. This is a deliberate scope boundary,
 not an omission: Lemma~2's structural finding depends only on the shape
 of the policy's \textsc{Escalate} rule relative to \emph{any} scoring
-function over $(r,u)$, not on which detector produces $(r,u)$. A
+function over $(p,\sigma)$, not on which detector produces $(p,\sigma)$. A
 custom, higher-AUROC detector built specifically for this paper would
 therefore narrow the finding's generality rather than strengthen it.
 
