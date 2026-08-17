@@ -984,8 +984,21 @@ monitoring.
 \textbf{Risk-adaptive access control.} RAdAC frameworks
 \cite{kandala2011radac} adjust access decisions to contextual risk, the
 same motivating idea behind our policy's risk/uncertainty buckets --
-but existing RAdAC work does not condition on hardware platform trust as
-an independent, hard-gating signal the way our attestation branch does.
+but existing RAdAC work composes platform trust as one more continuous
+risk factor to blend, not as an independent, hard-gating signal the way
+our attestation branch does. This is not only an architectural
+preference: Proposition~1 (\S\ref{sec:design}) proves attestation
+failure overrides every risk-based outcome unconditionally, for any
+threshold setting, which a continuously-blended risk score cannot
+reproduce by construction -- blending platform trust into such a score,
+RAdAC-style, necessarily leaves room for a sufficiently low risk reading
+to outweigh a failed attestation, which our design rules out entirely
+rather than merely tunes against. Lemma~2 shows the same structural
+tension recurs one level down, inside the attested branch itself: the
+policy's risk-and-uncertainty conjunction is provably inexpressible by
+any single score blending the same two signals, so the cost of
+hard-gating (\S\ref{sec:evaluation}) is not confined to the attestation
+boundary alone.
 
 No prior work we are aware of fuses behavioural risk, epistemic
 uncertainty, hardware attestation, and conformal coverage into one policy
@@ -1030,7 +1043,12 @@ enough to state here rather than left as an open-ended gap.
 Decision MLP's family-holdout AUROC ($0.678$) is non-saturated -- expected
 under genuine distribution shift, and unchanged by anything in this paper,
 since we consume the base framework's score-pool output rather than
-retrain the underlying detector.
+retrain the underlying detector. This is a deliberate scope boundary,
+not an omission: Lemma~2's structural finding depends only on the shape
+of the policy's \textsc{Escalate} rule relative to \emph{any} scoring
+function over $(r,u)$, not on which detector produces $(r,u)$, so a
+custom, higher-AUROC detector built specifically for this paper would
+narrow the finding's generality rather than strengthen it.
 
 \textbf{The behavioural detector has a demonstrated, undefended
 adversarial vulnerability.} \S\ref{sec:adversarial}'s real
