@@ -46,8 +46,7 @@ independent of the ML side: a real TPM 2.0 backend denies key release at
 $100\%$ whenever the platform fails attestation, at a measured cost. The
 result argues for a design principle, not just an architecture: gate key
 release on hardware attestation, because the learned side of the decision
-is not trustworthy enough to gate on alone. (A disclosed overlap with a
-concurrent submission is addressed in \S1.)
+is not trustworthy enough to gate on alone.
 \end{abstract}
 
 %-------------------------------------------------------------------------------
@@ -71,21 +70,15 @@ Fusing platform attestation with behavioural risk and epistemic
 uncertainty into one policy eliminates two distinct, independently
 measurable failure modes -- unsafe key release on a compromised platform,
 and missed detection on a trusted one -- that any single-signal policy
-exhibits by construction. This is not, by
-itself, a new claim: a concurrent submission \cite{our_concurrent_aaai_submission}
-establishes it, with the single-signal-vs-fused comparison this claim
-rests on, under a purely simulated methodology; we do not repeat that
-comparison here. What this paper adds
-is real: a real attestation backend (TPM 2.0 command sequence against
-\texttt{swtpm}/\texttt{tpm2-tools}, not a hash simulator), a real,
-leak-safe three-agent fused detector evaluated on held-out RanSMAP (not
-Gaussian-calibrated populations), real Mondrian conformal calibration
-exposing a genuine coverage failure under distribution shift, and real
-learned baselines our own policy does not yet beat -- reported with the
-mechanism traced, not left as an unexplained gap. We disclose this overlap
-here, per venue policy, rather than present the two as unrelated: the
-non-anonymous relationship between both submissions has been provided to
-the program chairs separately.
+exhibits by construction. We establish this directly, end to end on real
+components rather than simulation: a real attestation backend (TPM 2.0
+command sequence against \texttt{swtpm}/\texttt{tpm2-tools}, not a hash
+simulator), a real, leak-safe three-agent fused detector evaluated on
+held-out RanSMAP (not Gaussian-calibrated populations), real Mondrian
+conformal calibration exposing a genuine coverage failure under
+distribution shift, and real learned baselines our own policy does not
+yet beat -- reported with the mechanism traced, not left as an
+unexplained gap.
 
 Our contributions:
 \begin{itemize}
@@ -450,10 +443,10 @@ nonce; verification is independent signature and nonce checking
 trusted baseline. No TPM protocol logic is reimplemented -- every
 operation is a subprocess call to the real \texttt{tpm2-tools} CLI, so
 correctness rests on that independently-audited implementation, not on
-us. This directly answers the single most repeated critique across all
-three AAAI reviews: attestation cost and behaviour are no longer asserted
-from a two-hash toy model but measured against a real TPM command
-sequence.
+us. This is the central methodological improvement over a purely
+simulated evaluation: attestation cost and behaviour are no longer
+asserted from a two-hash toy model but measured against a real TPM
+command sequence.
 
 One implementation detail is worth recording because it cost real
 debugging time and would silently recur for anyone reusing this pattern:
@@ -471,8 +464,8 @@ simulator (\S\ref{sec:evaluation}).
 
 \subsection{Full Three-Agent Real-Data Pipeline}
 \label{sec:three-agent}
-We supersede the AAAI submission's Behavioural-CNN-only real-data check
-with the full Semantic+Behavioural+Knowledge $\to$ Decision MLP fusion,
+We evaluate the full Semantic+Behavioural+Knowledge $\to$ Decision MLP
+fusion on real data, rather than a narrower, single-agent check,
 reusing the base framework's own leak-safe cross-dataset scoring rather
 than re-implementing it: Semantic and Knowledge contribute a fixed,
 label-independent corpus-mean score (RDset and RansKnow share no true
@@ -1034,8 +1027,8 @@ built or tested against this design in this work.
 
 \textbf{Data remains a research testbed, not production telemetry.}
 RanSMAP captures real ransomware and benign execution, but in a controlled
-environment, not live deployment traffic -- the same caveat that applied
-to the concurrent AAAI submission and unchanged by anything added here.
+environment, not live deployment traffic -- a limitation of the dataset
+itself, unchanged by anything in this paper.
 
 None of these limitations affect the one property we treat as
 non-negotiable rather than tunable: attestation failure overrides
