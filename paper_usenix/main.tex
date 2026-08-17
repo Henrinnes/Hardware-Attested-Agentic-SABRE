@@ -617,6 +617,24 @@ barely moves, consistent with its collapsed (empty) escalate band.}
 \label{fig:baseline-costs}
 \end{figure*}
 
+Figure~\ref{fig:baseline-radar} gives the full shape of each method's
+error profile, not just the cost scalar Figure~\ref{fig:baseline-costs}
+reduces it to: random forest's collapsed escalate band and inflated
+over-contain rate are visible directly, and logistic regression,
+the decision tree, and the MLP are visibly close across all four axes,
+not only in the cost each of them happens to reach.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/baseline_radar.pdf}
+\caption{Cost, miss rate, over-contain rate, and escalate rate (fair
+3-way framing), min-max normalised per axis across all seven methods.
+Random forest's near-zero escalate rate and outsized over-contain rate
+are visible as a distinct shape, not just a number; logistic regression,
+the decision tree, and the MLP trace nearly the same small polygon.}
+\label{fig:baseline-radar}
+\end{figure}
+
 We investigated why our policy loses to the baselines rather than stop at
 the number. Our policy's \textsc{Escalate} branch requires \emph{both}
 high risk \emph{and} high uncertainty -- a conjunction of two
@@ -742,6 +760,34 @@ uncertainty (dashed) vs. adversarial perturbation budget $\epsilon$. Both
 decline together -- the uncertainty gate does not compensate for the
 detector's collapse.}
 \label{fig:adversarial}
+\end{figure}
+
+Figure~\ref{fig:tsne} visualises what the decision-level collapse above
+looks like at the feature-geometry level, on the real $16$-D
+Behavioural input space $t$-SNE projects: benign and (unperturbed)
+ransomware windows already overlap substantially before any attack --
+consistent with a non-saturated $0.678$ AUROC, not a clean separation an
+attack has to cross. We checked, rather than assumed, whether the
+adversarial windows move toward the benign population as a result:
+mean Euclidean distance from adversarial ransomware windows to the
+benign centroid, in the original (non-projected) feature space, is
+$3.646$, against $3.643$ for unperturbed ransomware windows --
+statistically indistinguishable. The attack does not make ransomware
+telemetry look benign in aggregate; it exploits the classifier's
+specific, non-linear decision boundary in a way that has no analogue in
+simple feature-space distance, which is exactly why a distance-based or
+centroid-based anomaly check would not catch it either.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/tsne_adversarial.pdf}
+\caption{$t$-SNE of the real $16$-D Behavioural feature space: benign,
+original ransomware, and the same ransomware windows after the real
+EOT-PGD attack ($\epsilon{=}0.25$). Classes overlap substantially even
+before any attack; adversarial points do not form a visually distinct
+region closer to the benign cluster, consistent with the centroid-distance
+check above.}
+\label{fig:tsne}
 \end{figure}
 
 Scope, disclosed as precisely as the rest of this paper's real-vs-not
