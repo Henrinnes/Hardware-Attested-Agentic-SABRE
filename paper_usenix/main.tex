@@ -30,32 +30,24 @@ Zero Trust Defense for Ransomware-Targeted Protected Virtual Machines}
 %-------------------------------------------------------------------------------
 Key-release decisions for ransomware-targeted workloads in Protected
 Virtual Machines depend on two evidence sources that must not be
-conflated: a behavioural verdict on the guest, and a hardware attestation
-of the platform itself. Systems that fuse both signals typically gate
-escalation on the detector's own uncertainty estimate, implicitly
-treating that estimate as a safety net against a wrong or manipulated
-prediction. This paper tests that assumption end to end against real
-components rather than simulation, and finds it does not hold. A real,
-leak-safe three-agent detector (AUROC $0.678$ on held-out, family-shifted
-RanSMAP) is calibrated with real Mondrian conformal prediction, whose
-nominal coverage collapses under distribution shift ($95\%$ to $70\%$
-empirical); a real, five-baseline comparison shows a directly learned
-decision boundary beats our attestation-integrated policy's own threshold
-rule on the identical fused signal; and a properly-conducted adversarial
-attack (Expectation-over-Transformation PGD against the real detector
-checkpoint) drives the detector's caught rate from $34\%$ to $0\%$ at a
-small perturbation budget, while its own uncertainty gate provides no
-compensating signal -- uncertainty \emph{decreases}, not spikes, as the
-attack strengthens. None of this touches the one property that does not
-depend on the machine-learned side at all: a real TPM 2.0 backend
-(\texttt{swtpm}/\texttt{tpm2-tools}, not a hash simulator) denies key
-release at $100\%$ whenever the platform itself fails attestation, at a
-measured, not estimated, latency cost roughly four orders of magnitude
-above pure-software policy fusion. The result is evidence for a design
-principle, not just an architecture: gate key release on hardware
-attestation, because the learned side of the decision is not trustworthy
-enough to gate on alone. (A disclosed overlap with a concurrent
-submission is addressed in \S1.)
+conflated: a behavioural verdict on the guest, and hardware attestation
+of the platform. Systems that fuse both signals typically treat the
+detector's uncertainty estimate as a safety net against a wrong or
+manipulated prediction. This paper tests that assumption against real
+components rather than simulation, and finds it does not hold. A real
+three-agent detector (AUROC $0.678$) calibrated with Mondrian conformal
+prediction shows coverage collapsing under distribution shift ($95\%$ to
+$70\%$); a five-baseline comparison shows a directly learned decision
+boundary beats our own policy on the identical signal; and a real
+adversarial attack drives the caught rate from $34\%$ to $0\%$ at a small
+perturbation budget, while uncertainty \emph{decreases} rather than
+spikes as the attack strengthens. None of this touches the one property
+independent of the ML side: a real TPM 2.0 backend denies key release at
+$100\%$ whenever the platform fails attestation, at a measured cost. The
+result argues for a design principle, not just an architecture: gate key
+release on hardware attestation, because the learned side of the decision
+is not trustworthy enough to gate on alone. (A disclosed overlap with a
+concurrent submission is addressed in \S1.)
 \end{abstract}
 
 %-------------------------------------------------------------------------------
