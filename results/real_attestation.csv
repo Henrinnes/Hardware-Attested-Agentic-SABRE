@@ -1,11 +1,11 @@
 metric,value
 happy_path_passed,True
 replay_detection_rate,1.0
-replay_n_trials,20
+replay_n_trials,500
 pcr_tamper_detection_rate,1.0
-pcr_tamper_n_trials,20
-quote_roundtrip_median_us,127694.77581605315
-quote_roundtrip_mean_us,125795.66655680537
-quote_roundtrip_p95_us,195147.36905694008
-quote_roundtrip_p99_us,199099.88902509212
+pcr_tamper_n_trials,500
+quote_roundtrip_median_us,116724.77144747972
+quote_roundtrip_mean_us,119464.93742987514
+quote_roundtrip_p95_us,180795.91495916247
+quote_roundtrip_p99_us,195484.79514196515
 quote_roundtrip_n_trials,50

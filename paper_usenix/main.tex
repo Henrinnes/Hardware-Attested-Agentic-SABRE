@@ -31,11 +31,11 @@ Zero Trust Defense for Ransomware-Targeted Protected Virtual Machines}
 Key-release decisions for ransomware-targeted workloads in Protected
 Virtual Machines depend on two evidence sources that must not be
 conflated: a behavioural verdict on the guest, and hardware attestation
-of the platform. Systems that fuse both signals typically treat the
-detector's uncertainty estimate as a safety net against a wrong or
-manipulated prediction. This paper tests that assumption against real
-components rather than simulation, and finds it does not hold. A
-three-agent detector (AUROC $0.678$) calibrated with Mondrian conformal
+of the platform. A natural design choice is to blend both into one
+continuous risk score, letting sufficiently confident behavioural
+evidence offset weaker platform evidence. This paper tests that design
+against real components rather than simulation, and finds it is unsafe.
+A three-agent detector calibrated with Mondrian conformal
 prediction shows coverage collapsing under distribution shift ($95\%$ to
 $70\%$). A five-baseline comparison shows a directly learned decision
 boundary beats our own policy on the identical signal. An
@@ -44,9 +44,9 @@ perturbation budget, while uncertainty \emph{decreases} rather than
 spikes as the attack strengthens. None of this touches the one property
 independent of the ML side: a TPM 2.0 backend denies key release at
 $100\%$ whenever the platform fails attestation, at a measured cost. The
-result argues for a design principle, not just an architecture: gate key
-release on hardware attestation, because the learned side of the decision
-is not trustworthy enough to gate on alone.
+result argues for a design principle, not just an architecture: hardware
+attestation must remain a hard gate, not one input blended into a
+continuous trust score with the learned side of the decision.
 \end{abstract}
 
 %-------------------------------------------------------------------------------
@@ -183,8 +183,7 @@ $k_i = \mathrm{HKDF}(k_{\text{master}}, \text{session\_id}_i \,\|\, \text{nonce}
 derived on demand by the broker, not a single long-lived per-VM secret.
 This bounds the blast radius of one bad decision to one session's worth of
 data, and gives ``deny key'' an operationally meaningful scope: denying
-$k_i$ does not touch $k_{i-1}, \dots$, so we state plainly what it does and
-does not achieve. \textbf{It does not achieve:} DenyKey cannot retract a
+$k_i$ does not touch $k_{i-1}, \dots$. \textbf{It does not achieve:} DenyKey cannot retract a
 key already released and used for an earlier session -- data encrypted or
 decrypted under $k_{i-1}$ before compromise was detected remains
 accessible with that key, a fundamental limit of any post-hoc detection
@@ -210,7 +209,19 @@ read since the last quote. The \emph{next} session's quote therefore
 covers not only static boot-time PCRs but this running telemetry digest:
 tampering with the collector or its telemetry stream after one attestation
 changes $\mathrm{PCR}_{\text{tel}}$, which the following attestation will
-catch. This does not close the gap to zero -- compromise is still
+catch. This closes substitution and reordering, but not silence: an
+attacker who halts the collector entirely, rather than substituting
+windows, leaves $\mathrm{PCR}_{\text{tel}}$ frozen at whatever value it
+held when the collector stopped -- a value indistinguishable, by the
+digest alone, from a legitimately short session. We therefore also
+require the collector to extend $\mathrm{PCR}_{\text{tel}}$ with a
+heartbeat marker at a fixed interval $T_{\text{hb}}$ even when no
+telemetry window is read, and to increment a TPM 2.0 monotonic NV
+counter alongside every extension, window or heartbeat. A verifier that
+knows the elapsed time since the last quote can then lower-bound how
+many extensions should have occurred and reject any quote whose counter
+falls short, closing the silence gap without needing to know the
+telemetry content itself. This does not close the gap to zero -- compromise is still
 attributed to the session in which it occurred, one window late, not
 instantaneously. However, it converts an open-ended, unbounded TOCTOU
 window into a bounded, one-session detection delay, using exactly the
@@ -219,8 +230,7 @@ provides (\S\ref{sec:real-attestation}), not a new mechanism. The
 primitive this mitigation depends on, \texttt{TPM2\_PCR\_Extend}, is
 validated in \S\ref{sec:evaluation}; measuring end-to-end
 detection delay for the full mitigation requires wiring a running in-guest
-collector to it, which we have not yet done -- stated plainly as a
-limitation, not implied as done (Discussion and Limitations).
+collector to it, which we have not yet done (Discussion and Limitations).
 Algorithm~\ref{alg:toctou} states the two sides of this mechanism
 precisely -- the collector-side extension this section describes, and the
 verifier-side check Lemma~1 (\S\ref{sec:design}) proves
@@ -230,24 +240,29 @@ bounds exposure to one session.
 \label{alg:toctou}
 \begin{algorithmic}[1]
 \STATE \textbf{Collector (in-guest, continuous):}
-\FOR{each telemetry window $w$ read}
-  \STATE $\mathrm{PCR}_{\text{tel}} \gets H(\mathrm{PCR}_{\text{tel}} \,\|\, H(w))$ via \texttt{TPM2\_PCR\_Extend}
+\FOR{each telemetry window $w$ read, \emph{or} every $T_{\text{hb}}$
+seconds with no window read}
+  \STATE $\mathrm{PCR}_{\text{tel}} \gets H(\mathrm{PCR}_{\text{tel}} \,\|\, H(w \text{ or heartbeat}))$ via \texttt{TPM2\_PCR\_Extend}
+  \STATE increment monotonic NV counter $n_{\text{tel}}$
 \ENDFOR
 \STATE \textbf{Verifier (once per session, at quote time):}
-\STATE $\mathrm{quote}_i \gets \texttt{TPM2\_Quote}(\mathrm{PCR}_{\text{boot}}, \mathrm{PCR}_{\text{tel}}, \mathrm{nonce}_i)$
+\STATE $\mathrm{quote}_i \gets \texttt{TPM2\_Quote}(\mathrm{PCR}_{\text{boot}}, \mathrm{PCR}_{\text{tel}}, n_{\text{tel}}, \mathrm{nonce}_i)$
 \IF{\texttt{tpm2\_checkquote}$(\mathrm{quote}_i, \mathrm{nonce}_i)$ fails}
   \RETURN $a \gets 0$ \COMMENT{signature/nonce mismatch}
 \ELSIF{$\mathrm{PCR}_{\text{tel}}(\mathrm{quote}_i) \neq$ expected}
   \RETURN $a \gets 0$ \COMMENT{tampering in session $i{-}1$'s window, caught one session late}
+\ELSIF{$n_{\text{tel}} < \lfloor \Delta t / T_{\text{hb}} \rfloor$}
+  \RETURN $a \gets 0$ \COMMENT{collector silenced for longer than one heartbeat interval}
 \ELSE
   \RETURN $a \gets 1$
 \ENDIF
 \end{algorithmic}
 \end{algorithm}
 Only \texttt{TPM2\_PCR\_Extend} and quote verification are validated
-against the backend here (\S\ref{sec:evaluation}). The collector loop
-as a running in-guest process is specified, not yet deployed end-to-end,
-consistent with the limitation already stated above.
+against the backend here (\S\ref{sec:evaluation}). The collector loop,
+the heartbeat timer, and the monotonic NV counter are specified as a
+running in-guest mechanism, not yet deployed end-to-end, consistent with
+the limitation already stated above.
 
 \subsection{Attack Scenarios}
 \textbf{Scenario 1 (compromised platform, quiet guest).} Tampered boot
@@ -416,11 +431,19 @@ Session $i{+}1$'s quote covers the current $\mathrm{PCR}_{\text{tel}}$, so
 the verifier observes the mismatch at that quote, at the latest, except
 with probability $2^{-n}$. $\blacksquare$
 
+This proof covers substitution and reordering within an active
+telemetry stream; it does not by itself cover a collector silenced
+entirely, since a frozen $\mathrm{PCR}_{\text{tel}}$ is not a
+\emph{different} digest, only a stale one. The heartbeat and
+monotonic-counter mechanism (\S\ref{sec:toctou-mitigation}) closes that
+separate case: the verifier's counter check, not this lemma, is what
+catches total silence.
+
 This bounds exposure to one session's worth of telemetry ($T_{\text{window}}$
 seconds), not to zero, and only up to $H$'s negligible second-preimage
 failure probability $2^{-n}$: Lemma 1 is a claim about \emph{when}
 tampering becomes detectable, not that it is detected instantaneously or
-with certainty, and we do not overstate it as such. It is the formal
+with certainty. It is the formal
 counterpart of the empirical $100\%$ PCR-tamper detection rate in
 \S\ref{sec:evaluation} -- that result shows detection happens on the real
 tampering our experiments construct, not that the cryptographic failure
@@ -447,31 +470,38 @@ Equation~\eqref{eq:cost} can close that gap.
 
 \textbf{Lemma 2 (AND-rule inexpressibility).} \emph{Let $g(p,\sigma) = w_p p +
 w_\sigma \sigma + b$ be any affine score with $(w_p, w_\sigma) \neq (0,0)$, and let
-$E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}}) := \{(p,\sigma) : t_{\mathrm{lo}} \leq
-g(p,\sigma) < t_{\mathrm{hi}}\}$ be its threshold band, for any
-$t_{\mathrm{lo}} < t_{\mathrm{hi}}$. Then $E_g(t_{\mathrm{lo}},
-t_{\mathrm{hi}}) \neq E_\Theta$ for every $\Theta$, where
-$E_\Theta := \{(p,\sigma) : p \geq \tau_{\text{high}}, \sigma \geq \kappa\}$ is the
+$E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}}) := \{(p,\sigma)\in[0,1]^2 : t_{\mathrm{lo}} \leq
+g(p,\sigma) < t_{\mathrm{hi}}\}$ be its threshold region within the score
+domain, for any $t_{\mathrm{lo}} < t_{\mathrm{hi}}$ -- including
+$t_{\mathrm{hi}}=+\infty$, the single-threshold, half-space case every
+baseline in \S\ref{sec:evaluation} actually uses. Then $E_g(t_{\mathrm{lo}},
+t_{\mathrm{hi}}) \neq E_\Theta$ for every $\Theta$ with
+$\tau_{\text{high}},\kappa\in(0,1)$, where
+$E_\Theta := \{(p,\sigma)\in[0,1]^2 : p \geq \tau_{\text{high}}, \sigma \geq \kappa\}$ is the
 policy's Escalate region (Equation~\eqref{eq:policy}, $a{=}1$ case).}
 
-\textit{Proof.} We exhibit a point of $E_\Theta$ that leaves
-$E_g(t_{\mathrm{lo}}, t_{\mathrm{hi}})$. Let $d = (1,1)$ if $w_p{+}w_\sigma
-\neq 0$, and $d = (1,0)$ otherwise; the latter case forces $w_p =
--w_\sigma\neq0$ (since $(w_p,w_\sigma)\neq(0,0)$), so $w\cdot d\neq0$ in both
-cases. The ray $\gamma(t) = (\tau_{\text{high}}, \kappa) + t\,d$, $t\geq0$,
-has both coordinates non-decreasing, so $\gamma(t)\in E_\Theta$ for every
-$t\geq0$. Along this ray, $g(\gamma(t)) = g(\tau_{\text{high}},\kappa) +
-t\,(w\cdot d)$ is affine in $t$ with nonzero slope, so for $t$ large
-enough $g(\gamma(t))$ leaves the bounded interval $[t_{\mathrm{lo}},
-t_{\mathrm{hi}})$ (from above if $w\cdot d{>}0$, from below if $w\cdot
-d{<}0$). Any such $\gamma(t)$ lies in $E_\Theta \setminus E_g(t_{\mathrm{lo}},
-t_{\mathrm{hi}})$, so the two sets differ. $\blacksquare$
+\textit{Proof.} Suppose $E_g = E_\Theta$. The corner point
+$q=(\tau_{\text{high}},\kappa)$ is interior to $[0,1]^2$, since
+$0<\tau_{\text{high}},\kappa<1$, so some open disc $D$ around $q$ lies
+entirely inside $[0,1]^2$. Within $D$, $E_\Theta$'s boundary is exactly
+the union of two perpendicular segments through $q$: $\{p=\tau_{\text{high}}\}\cap D$,
+with direction $(0,1)$, and $\{\sigma=\kappa\}\cap D$, with direction
+$(1,0)$. Within $D$, $E_g$'s boundary is a subset of the level line(s)
+$\{g=t_{\mathrm{lo}}\}$ and, if $t_{\mathrm{hi}}$ is finite,
+$\{g=t_{\mathrm{hi}}\}$ -- each a straight line with direction
+$(-w_\sigma,w_p)$, the \emph{same} direction for both, since both are
+level sets of the one affine function $g$. For $E_g=E_\Theta$, this one
+fixed direction would have to match both arms' directions, $(0,1)$ and
+$(1,0)$, simultaneously -- impossible unless $w_p=w_\sigma=0$, which is
+excluded by hypothesis. So $E_g\cap D \neq E_\Theta\cap D$, and
+$E_g \neq E_\Theta$. $\blacksquare$
 
-This argument is deliberately the general one: it needs only
-$(w_p,w_\sigma)\neq(0,0)$ -- true of any score that uses at least one of the
-two signals -- not that both weights are nonzero. The concrete baseline
-below simply instantiates the first case directly, since its own fitted
-weights give $w_p{+}w_\sigma = 8.14 - 0.47 = 7.67 \neq 0$.
+This argument is local to the corner $q$ and never relies on scores or
+regions extending outside $[0,1]^2$, nor on $t_{\mathrm{hi}}$ being
+finite: it needs only $(w_p,w_\sigma)\neq(0,0)$ -- true of any score that
+uses at least one of the two signals. The concrete baseline below
+instantiates it directly: its own fitted weights,
+$w_p=8.14$ and $w_\sigma=-0.47$, are both nonzero.
 
 Neither Proposition 1, Lemma 1, nor Lemma 2 depends on $\Theta$'s
 specific values -- that is the point: everything about \emph{which}
@@ -527,11 +557,15 @@ avoids stacking leakage on the fusion head's own training features. A
 CTGAN-augmented Decision MLP is retrained on this out-of-fold score space
 and applied purely at inference time to the held-out, family-shifted test
 split. This is the same model class behind the base framework's own
-cited numbers, not its static pretrained checkpoint, which we confirmed
-gives a materially different result if used directly. Over six seeds, this
-gives a family-holdout AUROC of $0.6776\pm0.0006$, matching the base
-framework's own reported $0.681$ almost exactly and confirming a faithful
-reproduction, not merely a similar-looking number.
+cited numbers, retrained fresh on this pipeline's own out-of-fold score
+space rather than reused from any prior checkpoint. Over six seeds, this
+gives a family-holdout AUROC of $0.6776\pm0.0006$ across six seeds. This
+spread reflects retraining variability under a fixed procedure, not
+sampling uncertainty over the test population, so it should not be read
+as a confidence interval around the base framework's own reported
+$0.681$: the two values differ by $0.0034$, a reproduction close enough
+in absolute terms to support a faithful procedure, not an exact
+statistical match.
 
 Feeding the fused (risk, uncertainty) into our unmodified policy engine
 (Table~\ref{tab:three-agent}) gives, on a trusted platform: benign
@@ -632,8 +666,7 @@ as a general claim that simpler models beat ensembles on this problem,
 only as a disclosed finding -- including its own run-to-run fragility --
 on this specific low-dimensional, family-shifted signal.
 
-We report all of this honestly rather than reframe it favourably, because
-the comparison is not fully fair in one specific, disclosable way. The
+The comparison above is not fully fair in one specific, disclosable way. The
 binary contain/allow framing credits neither any baseline nor our policy
 for \textsc{Escalate} -- our policy's actual point of differentiation,
 which defers high-uncertainty cases to human review instead of forcing a
@@ -718,12 +751,27 @@ structural, not a tuning shortfall. \S\ref{sec:learned-escalate}
 tests the most concrete next step this comparison points to -- learning
 the joint decision boundary directly -- rather than only naming it.
 
+To check this conclusion is not an artifact of the specific
+$(c_{\text{FN}},c_{\text{FP}},c_{\text{esc}})=(10,3,1)$ weighting, we
+swept $c_{\text{FN}}/c_{\text{FP}} \in \{1,2,5,10,20,50,100\}$ (holding
+$c_{\text{FP}}{=}3$, $c_{\text{esc}}{=}1$ fixed, and re-running only the
+threshold search under each setting, not the underlying models). At
+every ratio tested, the best of the five baselines beats our tuned
+policy under the fair 3-way framing: at ratio $1$, $0.98$ against
+$1.18$; at ratio $10$, $2.10$ against $8.52$; at ratio $100$, $0.99$
+against $69.34$. The gap widens, not narrows, as the miss penalty grows,
+since our policy's rigid conjunction cannot adapt its escalate rate as
+flexibly as a single learned threshold can. The qualitative conclusion
+does not depend on the specific cost weighting used elsewhere in this
+paper.
+
 This structural gap is not only a property of our own design choice --
 independent, corroborating evidence for it already exists in the base
-framework we build on. We consume Agentic SABRE's score-pool contract
-unmodified. However, our Zero Trust policy's \textsc{Escalate} rule
-(\S\ref{sec:design}) is a genuine redesign of, not a continuation of, its
-own triage logic. Agentic SABRE's own hand-tuned policy escalates on
+framework this policy is built on. This paper consumes Agentic SABRE's
+score-pool contract unmodified; however, the Zero Trust policy's
+\textsc{Escalate} rule (\S\ref{sec:design}) is a genuine redesign of, not
+a continuation of, its own triage logic. Agentic SABRE's own hand-tuned
+policy escalates on
 $p\geq\tau$ \emph{or} $\sigma>\kappa$ -- either signal alone triggers it,
 with an escalation threshold ($\tau{=}0.396$) set far below its separate
 auto-contain threshold ($\tau_{\text{high}}{=}0.905$). It reports a
@@ -760,7 +808,7 @@ cost. Evaluated under the identical protocol as the five baselines
 above: fit on the validation set, thresholded by the same sweep, scored
 on the same held-out, family-shifted test set.
 
-The result, reported as measured: this does not close the gap. Binary
+The result: this does not close the gap. Binary
 cost $1.70$, fair 3-way cost $1.45$ -- matching, not beating, the
 simplest baselines (logistic regression $1.70$/$1.46$, the decision tree
 $1.70$/$1.47$, the MLP $1.72$/$1.44$), and nowhere near our policy's
@@ -780,19 +828,24 @@ AND-of-two-independent-thresholds rule by roughly the same margin,
 regardless of how that scoring function is built or what it is given to
 see. Closing the remaining gap would mean abandoning the AND-conjunction's
 structural guarantee, not tuning around it -- a genuine design trade-off
-we state plainly rather than resolve by fiat, since this comparison
-shows it has a measured cost, not a hypothetical one.
+with a measured cost, shown directly by this comparison.
 
 \subsection{Robustness and Latency}
 Against the real backend (\S\ref{sec:real-attestation}), not the
 simulator: a quote recorded from a genuine session, replayed against a
-fresh nonce, is rejected in $100\%$ of $20$ trials -- caught on nonce
-mismatch alone, before the signature is even checked. Tampering a PCR
-(extending an unexpected measurement) after a quote was taken but before
-verification is caught in $100\%$ of $20$ trials, against the originally
-expected PCR value. Both match the simulator's own $100\%$ figures
-reported earlier in this project's development, now confirmed against a
-real TPM command sequence rather than assumed to transfer.
+fresh nonce, is rejected in $100\%$ of $500$ trials (Wilson 95\% CI
+lower bound $99.2\%$) -- caught on nonce mismatch alone, before the
+signature is even checked. This exercises TPM 2.0's specified
+nonce-binding behaviour, not a novel mechanism of ours; we validate it
+because our own client-side verification logic has to invoke it
+correctly, not because the protocol itself is in question. Tampering a
+PCR (extending an unexpected measurement) after a quote was taken but
+before verification is caught in $100\%$ of $500$ trials (same CI
+bound), against the originally expected PCR value -- this one exercises
+our own PCR-comparison logic directly, the part this design actually
+adds. Both match the simulator's own $100\%$ figures reported earlier in
+this project's development, now confirmed against a real TPM command
+sequence rather than assumed to transfer.
 
 \texttt{TPM2\_Quote}-plus-verify round-trip latency, measured over $50$
 trials via subprocess-per-operation \texttt{tpm2-tools} CLI calls (a
@@ -813,9 +866,18 @@ rather than assume it away.
 \label{sec:adversarial}
 Discussion and Limitations previously listed this as untested; it no
 longer is. Threat model, stated precisely: an attacker who controls the
-guest OS crafts telemetry for the current session to evade the
-behavioural detector \emph{on an otherwise trusted platform}
-($a{=}1$). This experiment is entirely within the $a{=}1$ branch and
+guest OS shapes the raw telemetry it emits, in an attempt to evade the
+behavioural detector, on an otherwise trusted platform ($a{=}1$). Since
+the collector's own code is measured and attested
+(\S\ref{sec:toctou-mitigation}), this attacker cannot rewrite the
+collector's extracted feature vector directly; what they control is the
+raw behaviour the collector observes and turns into features. The
+experiment below approximates this attacker's goal with a perturbation
+applied directly to the extracted feature vector -- an upper bound on
+what a problem-space attacker could achieve \emph{if} they could induce
+this exact perturbation through raw telemetry alone, not a literal
+enactment of the guest-OS attacker's actual write access; Scope below
+states this gap precisely. This experiment is entirely within the $a{=}1$ branch and
 says nothing new about Proposition~1, which concerns only the $a{=}0$
 branches and is untouched by anything here. The only per-session,
 telemetry-derived component an attacker can influence is the Behavioural
@@ -872,7 +934,7 @@ looks like at the feature-geometry level, on the $16$-D
 Behavioural input space $t$-SNE projects. Benign and (unperturbed)
 ransomware windows already overlap substantially before any attack --
 consistent with a non-saturated $0.678$ AUROC, not a clean separation an
-attack has to cross. We checked, rather than assumed, whether the
+attack has to cross. We checked whether the
 adversarial windows move toward the benign population as a result.
 Mean Euclidean distance from adversarial ransomware windows to the
 benign centroid, in the original (non-projected) feature space, is
@@ -895,8 +957,7 @@ check above.}
 \label{fig:tsne}
 \end{figure}
 
-Scope, disclosed as precisely as the rest of this paper's real-vs-not
-distinctions: this is a feature-space attack (perturbing the already-
+Scope: this is a feature-space attack (perturbing the already-
 extracted feature vector), not a problem-space attack (crafting raw
 storage/memory-access telemetry that a real collector would extract into
 this perturbation). The latter is a materially harder, separate
@@ -921,10 +982,10 @@ and PE-metadata corpora \cite{mathur2020ransomware,kabuye2025access}
 enable this directly. A two-agent, uncertainty-aware framework via Monte
 Carlo Dropout \cite{gal2016dropout,kabuye2026sabre} was extended to three
 agents -- adding a Knowledge agent \cite{kabuye2026ransknow}, a calibrated
-Decision MLP, and a Bayesian-tuned triage policy \cite{anontifs2026}. We
-consume this three-agent score-pool contract (fused risk probability,
-maximum uncertainty), unmodified, and evaluate it -- for the first time
-with all three agents together, on real data -- in
+Decision MLP, and a Bayesian-tuned triage policy \cite{anontifs2026}.
+This paper consumes that three-agent score-pool contract (fused risk
+probability, maximum uncertainty) unmodified and evaluates it -- for the
+first time with all three agents together, on real data -- in
 \S\ref{sec:three-agent}.
 
 \textbf{Zero Trust architectures.} NIST SP 800-207 \cite{rose2020zerotrust}
@@ -950,7 +1011,17 @@ RISC-V with their own attestation chain \cite{lee2020keystone}, a second,
 independently-verifiable reference point confirming hardware attestation
 is not a single monolithic mechanism -- the composition question
 \S\ref{sec:attestation-composition} answers explicitly rather than
-leaves implicit.
+leaves implicit. Keylime provides TPM-based bootstrapping and runtime
+integrity monitoring for cloud, edge, and IoT nodes, and Bolted
+\cite{mosayyebzadeh2019bolted} uses it as the attestation and
+key-provisioning backbone for security-sensitive bare-metal tenants;
+both gate secret release on platform integrity established at
+attestation time, the same pattern our own key broker follows. Ephemeral
+vTPM work for SEV-SNP confidential VMs \cite{narayanan2023evtpm} solves
+a complementary problem -- an isolated, stateless vTPM root of trust
+inside the enclave itself, rather than a host-managed one -- and is a
+natural substrate our own vTPM layer (\S\ref{sec:attestation-composition})
+could adopt.
 
 \textbf{Conformal prediction as a safety gate.} Conformal prediction
 \cite{vovk2005conformal} gives prediction sets with a distribution-free
@@ -962,8 +1033,8 @@ placeholder. Sequential conformal prediction has similarly been applied
 to trajectory anomaly detection \cite{laxhammar2011conformal}. Our
 Mondrian calibration applies the same conformal machinery to a
 security-relevant coverage-under-distribution-shift question
-(family-holdout ransomware, not trajectories), with an honestly reported
-coverage failure under shift rather than an assumed guarantee.
+(family-holdout ransomware, not trajectories), and finds a coverage
+failure under shift rather than an assumed guarantee.
 
 \textbf{ML and confidential computing.} Work on running ML \emph{inside}
 confidential-computing boundaries \cite{mo2024mlcc} is complementary: it
@@ -1006,14 +1077,16 @@ score blending the same two signals. The cost of hard-gating
 (\S\ref{sec:evaluation}) is therefore not confined to the attestation
 boundary alone.
 
-No prior work we are aware of fuses behavioural risk, epistemic
-uncertainty, hardware attestation, and conformal coverage into one policy
-for protected virtualised workloads. We evaluate this combination with a
-real attestation backend, a fused detector, and learned baselines rather
-than simulation throughout. We do not treat this gap as
-self-evidently a contribution -- the evaluation in \S\ref{sec:evaluation},
-not this list of adjacent literature, is what has to demonstrate the
-combination is necessary and that it works.
+Existing systems -- Keylime, Bolted, Parma, and SEV-SNP ephemeral vTPMs
+alike -- gate secrets on platform integrity established at attestation
+time. This paper studies a different, complementary question: whether
+secrets for security-sensitive CVM workloads should \emph{additionally}
+depend on runtime behavioural compromise evidence, and shows
+experimentally why such evidence must remain subordinate to, not blended
+with, the hardware trust decision (Proposition~1, Lemma~2). We do not
+treat this framing as self-evidently a contribution -- the evaluation in
+\S\ref{sec:evaluation}, not this list of adjacent literature, is what has
+to demonstrate it is necessary and that it works.
 
 \section{Discussion and Limitations}
 This work is more empirically grounded than a purely simulated study.
@@ -1021,7 +1094,7 @@ Fused detection (AUROC $0.678$, family-holdout), conformal
 calibration, learned baselines, an adversarial-robustness
 evaluation, and TPM attestation all replace a prior version's
 simulated or citation-based counterparts with real, measured results.
-Several limitations remain, stated plainly rather than implied away.
+Several limitations remain.
 
 \textbf{Nothing in this paper ran inside a Protected VM.} \texttt{swtpm}
 is a real TPM 2.0 implementation exercised through the genuine command
@@ -1048,8 +1121,8 @@ enough to state here rather than left as an open-ended gap.
 \textbf{Detection accuracy is inherited, not fixed here.} The fused
 Decision MLP's family-holdout AUROC ($0.678$) is non-saturated -- expected
 under genuine distribution shift, and unchanged by anything in this paper,
-since we consume the base framework's score-pool output rather than
-retrain the underlying detector. This is a deliberate scope boundary,
+since this work consumes the base framework's score-pool output rather
+than retraining the underlying detector. This is a deliberate scope boundary,
 not an omission: Lemma~2's structural finding depends only on the shape
 of the policy's \textsc{Escalate} rule relative to \emph{any} scoring
 function over $(p,\sigma)$, not on which detector produces $(p,\sigma)$. A
@@ -1077,11 +1150,9 @@ and the tested fix does not resolve it.} \S\ref{sec:evaluation}'s
 baseline comparison, corroborated by the base framework's own triage
 rule, shows our attestation-integrated \textsc{Escalate} design (risk
 AND uncertainty) costs more on real data than a single learned ambiguity
-region. We report this because it is true, not because it is
-comfortable. We also went further than naming a fix:
-\S\ref{sec:learned-escalate} builds and tests a monotonic-constrained
-learned boundary on the same signal, which does not close the gap
-either. The attestation-gated
+region. \S\ref{sec:learned-escalate} goes further than naming a fix: it
+builds and tests a monotonic-constrained learned boundary on the same
+signal, which does not close the gap either. The attestation-gated
 \textsc{DenyKey} invariant holds regardless throughout. Closing the
 remaining gap requires abandoning the AND-conjunction's structural
 guarantee, not enriching what feeds it.
@@ -1137,9 +1208,39 @@ That asymmetry is this paper's finding, not an afterthought: the
 machine-learned side of a key-release decision is fragile in ways this
 paper measures rather than assumes, which is exactly why the design gates
 release on the side that is not fragile. Every result here, including the
-ones that do not favour our own design, is traceable to this repository
+ones that do not favour our own design, is traceable to a repository
 and re-runnable. The attestation-gated denial guarantee is the one claim
 we treat as an invariant, not an operating point still open for revision.
+
+\section*{Open Science}
+This work is built entirely on public or already-open artifacts: the
+RanSMAP dataset~\cite{hirano2025ransmap}, public PE-metadata
+corpora~\cite{mathur2020ransomware}, and open-source TPM 2.0 tooling
+(\texttt{swtpm}, \texttt{tpm2-tools}). No proprietary data, closed
+models, or restricted-access artifacts are used anywhere in this paper.
+All code implementing the real TPM 2.0 attestation backend, the
+three-agent evaluation pipeline, the conformal calibration, the baseline
+comparisons, and the adversarial-robustness experiments -- together with
+the exact commands used to reproduce every number and figure reported
+here -- will be made publicly available upon publication. We withhold
+the repository link during review because the project's public history
+predates this submission and would identify the authors.
+
+\section*{Ethics Considerations}
+This work does not involve human subjects. RanSMAP's ransomware samples
+are pre-existing, publicly released research artifacts, executed only
+inside isolated, non-networked local environments; no ransomware was
+run against production systems, third-party infrastructure, or live
+networks. The adversarial-robustness evaluation (\S\ref{sec:adversarial})
+perturbs feature vectors already extracted from this dataset and does
+not construct or release a new, more effective ransomware sample or
+evasion tool; the perturbation methodology (PGD with Expectation over
+Transformation) is standard and published, and the vulnerability it
+demonstrates is disclosed as a finding, not released as offensive
+tooling. No third-party TPM hardware, cloud account, or shared service
+was used; all attestation experiments ran against a local, unprivileged
+software TPM (\texttt{swtpm}) under our own control, so no other party's
+availability or integrity could be affected.
 
 \bibliographystyle{plain}
 \bibliography{references}

@@ -28,6 +28,7 @@ from tpm.real_attestation import Tpm2ToolsBackend, Tpm2ToolsError  # noqa: E402
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results"
 TCTI = "swtpm:host=localhost,port=2321"
 N_LATENCY_TRIALS = 50
+N_DETECTION_TRIALS = 500
 
 
 def happy_path(tpm: Tpm2ToolsBackend) -> bool:
@@ -39,7 +40,7 @@ def happy_path(tpm: Tpm2ToolsBackend) -> bool:
     return result.passed
 
 
-def replay_detection(tpm: Tpm2ToolsBackend, n_trials: int = 20) -> float:
+def replay_detection(tpm: Tpm2ToolsBackend, n_trials: int = N_DETECTION_TRIALS) -> float:
     """A quote recorded from a genuine session, replayed against a fresh
     nonce, must be rejected on nonce mismatch alone (before any signature
     check even matters)."""
@@ -54,7 +55,7 @@ def replay_detection(tpm: Tpm2ToolsBackend, n_trials: int = 20) -> float:
     return detected / n_trials
 
 
-def pcr_tamper_detection(tpm: Tpm2ToolsBackend, n_trials: int = 20) -> float:
+def pcr_tamper_detection(tpm: Tpm2ToolsBackend, n_trials: int = N_DETECTION_TRIALS) -> float:
     """Quote a genuine PCR state, then tamper it (extend an unexpected
     measurement) before checking against the ORIGINAL expected value --
     the real-hardware analogue of the simulator's partial-PCR-corruption
@@ -93,11 +94,11 @@ def run():
     happy = happy_path(tpm)
     print(f"  passed: {happy}")
 
-    print(f"Replay detection over {20} trials ...")
+    print(f"Replay detection over {N_DETECTION_TRIALS} trials ...")
     replay_rate = replay_detection(tpm)
     print(f"  detection rate: {replay_rate:.2%}")
 
-    print(f"PCR tamper detection over {20} trials ...")
+    print(f"PCR tamper detection over {N_DETECTION_TRIALS} trials ...")
     tamper_rate = pcr_tamper_detection(tpm)
     print(f"  detection rate: {tamper_rate:.2%}")
 
@@ -116,9 +117,9 @@ def run():
         writer.writeheader()
         writer.writerow({"metric": "happy_path_passed", "value": happy})
         writer.writerow({"metric": "replay_detection_rate", "value": replay_rate})
-        writer.writerow({"metric": "replay_n_trials", "value": 20})
+        writer.writerow({"metric": "replay_n_trials", "value": N_DETECTION_TRIALS})
         writer.writerow({"metric": "pcr_tamper_detection_rate", "value": tamper_rate})
-        writer.writerow({"metric": "pcr_tamper_n_trials", "value": 20})
+        writer.writerow({"metric": "pcr_tamper_n_trials", "value": N_DETECTION_TRIALS})
         writer.writerow({"metric": "quote_roundtrip_median_us", "value": median_us})
         writer.writerow({"metric": "quote_roundtrip_mean_us", "value": mean_us})
         writer.writerow({"metric": "quote_roundtrip_p95_us", "value": p95_us})
