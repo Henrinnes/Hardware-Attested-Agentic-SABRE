@@ -39,7 +39,8 @@ End-to-end pipeline                                               [src/pipeline]
 | Path | Purpose |
 |---|---|
 | `src/agentic_sabre/` | Baseline Behavioural/Decision/Knowledge agents, orchestrators, feedback store — copied from [Agentic_SABRE](https://github.com/Henrinnes/Agentic_SABRE) (WP3 starting point). |
-| `src/tpm/` | TPM/vTPM attestation simulator: PCR vectors, trusted baseline, nonce-bound quotes, verifier, key release (WP5). |
+| `src/tpm/` | TPM/vTPM trust layer: hash-based simulator (WP5) and a real tpm2-tools backend with separate attester (local swtpm, or a VM's vTPM over SSH) and verifier (WP9). |
+| `scripts/vtpm_vm/` | Build, boot and drive the Secure Boot + vTPM QEMU/KVM guest used by `experiment_vm_attestation.py`. |
 | `src/policy/` | Zero Trust policy engine and conformal-result type (WP6/WP8). |
 | `src/pipeline/` | End-to-end integration wiring SABRE output + attestation + policy into one decision (Experiment 13). |
 | `data/` | RanSMAP / RDset / RansKnow inputs and preprocessed splits (WP2). Not tracked in git. |
@@ -63,7 +64,7 @@ End-to-end pipeline                                               [src/pipeline]
 | WP6 | Zero Trust policy | **Implemented and tested** (`src/policy/zero_trust.py`, `src/pipeline/integration.py`). |
 | WP7 | Robustness experiments | Not started — depends on WP2/WP3. |
 | WP8 | Feedback and safety | Conformal result type stubbed (`src/policy/conformal.py`); full Mondrian conformal predictor pending. |
-| WP9 | Optional hardware demo | Not started. |
+| WP9 | Optional hardware demo | Real TPM 2.0 attestation via swtpm/tpm2-tools (`src/tpm/real_attestation.py`), including inside a Secure Boot QEMU/KVM guest with a vTPM (`src/pipeline/experiment_vm_attestation.py`). Not yet in an SEV-SNP/TDX confidential VM. |
 | WP10 | Final write-up | Not started. |
 
 ## Running the tests
@@ -78,6 +79,39 @@ python3 -m venv .venv
 `pytest.ini` puts `src/` on the path, so `src/tpm`, `src/policy`,
 `src/pipeline`, and `src/agentic_sabre` import as top-level packages
 (e.g. `from tpm.simulator import TPMSimulator`).
+
+## Real TPM attestation
+
+`src/tpm/real_attestation.py` splits the trust boundary into a
+`Tpm2Attester` (owns the TPM: provisions an EK and a *restricted* AK,
+quotes, activates credentials, seals/unseals) and a `Tpm2Verifier` (judges
+only signed evidence: enrolls the AK by credential activation, verifies
+quotes with `tpm2_checkquote`, compares the *quoted* PCRs with the
+baseline, and releases keys wrapped to the attested TPM).
+
+Host swtpm (hand-extended PCRs):
+
+```bash
+swtpm socket --tpm2 --tpmstate dir=/tmp/tpmstate \
+    --ctrl type=tcp,port=2322 --server type=tcp,port=2321 \
+    --flags not-need-init,startup-clear --daemon
+.venv/bin/python src/pipeline/experiment_real_attestation.py
+```
+
+VM with a measured Secure Boot chain (needs `qemu-system-x86`, `ovmf`,
+`swtpm-tools`, `cloud-image-utils` and `/dev/kvm`):
+
+```bash
+./scripts/vtpm_vm/create_vm.sh ~/tpm-vm
+./scripts/vtpm_vm/run_vm_experiment.sh ~/tpm-vm swtpm:host=localhost,port=2321
+```
+
+The VM run enrolls the guest, then reboots it with Secure Boot on, off and
+on again, runs replay / forged-PCR-report / impostor-TPM attacks, and has
+a SABRE ransomware verdict extend PCR 15 (a non-resettable containment
+register) so the guest's TPM refuses key release until a remediation
+reboot. Results: `results/vm_attestation.csv` and
+`results/vm_attestation_latency.csv`.
 
 ## AAAI-27 paper
 
