@@ -18,13 +18,14 @@ dataset, held-out families the checkpoint never saw in training.
 from __future__ import annotations
 
 import csv
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-AGENTIC_SABRE_ROOT = Path("/home/henry_k/Agentic_SABRE")
+AGENTIC_SABRE_ROOT = Path(os.environ.get("AGENTIC_SABRE_ROOT", "/home/henry_k/Agentic_SABRE"))
 sys.path.insert(0, str(AGENTIC_SABRE_ROOT))
 
 from Agentic_SABRE.agents.behavioural import BehavioralAgent  # noqa: E402
@@ -35,7 +36,7 @@ from policy.zero_trust import PolicyThresholds, ZeroTrustPolicyEngine  # noqa: E
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results"
 SPLIT_DIR = AGENTIC_SABRE_ROOT / "splits" / "family_holdout"
-PARQUET = Path("/home/henry_k/Datasets/ransmap_extracted/ransmap_train.parquet")
+PARQUET = Path(os.environ.get("SABRE_DATA_DIR", "/home/henry_k/Datasets")) / "ransmap_extracted" / "ransmap_train.parquet"
 CHECKPOINTS = AGENTIC_SABRE_ROOT / "checkpoints"
 
 FEATURE_COLS = [

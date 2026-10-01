@@ -48,13 +48,14 @@ question this experiment does not answer.
 from __future__ import annotations
 
 import csv
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
 import torch
 
-AGENTIC_SABRE_ROOT = Path("/home/henry_k/Agentic_SABRE")
+AGENTIC_SABRE_ROOT = Path(os.environ.get("AGENTIC_SABRE_ROOT", "/home/henry_k/Agentic_SABRE"))
 sys.path.insert(0, str(AGENTIC_SABRE_ROOT))
 
 import eval_sabre2 as base  # noqa: E402

@@ -30,6 +30,7 @@ not only the Behavioural CNN") and AAAI Discussion Limitation 1.
 from __future__ import annotations
 
 import csv
+import os
 import sys
 import statistics
 from pathlib import Path
@@ -37,7 +38,7 @@ from pathlib import Path
 import numpy as np
 from sklearn.metrics import roc_auc_score, average_precision_score
 
-AGENTIC_SABRE_ROOT = Path("/home/henry_k/Agentic_SABRE")
+AGENTIC_SABRE_ROOT = Path(os.environ.get("AGENTIC_SABRE_ROOT", "/home/henry_k/Agentic_SABRE"))
 sys.path.insert(0, str(AGENTIC_SABRE_ROOT))
 
 import eval_sabre2 as base  # noqa: E402

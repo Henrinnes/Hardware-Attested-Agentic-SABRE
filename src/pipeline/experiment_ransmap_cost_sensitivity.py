@@ -17,6 +17,7 @@ experiment_ransmap_learned_escalate.py ONCE, then re-runs only the
 from __future__ import annotations
 
 import csv
+import os
 import sys
 from pathlib import Path
 
@@ -26,7 +27,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.neural_network import MLPClassifier
 from sklearn.tree import DecisionTreeClassifier
 
-AGENTIC_SABRE_ROOT = Path("/home/henry_k/Agentic_SABRE")
+AGENTIC_SABRE_ROOT = Path(os.environ.get("AGENTIC_SABRE_ROOT", "/home/henry_k/Agentic_SABRE"))
 sys.path.insert(0, str(AGENTIC_SABRE_ROOT))
 
 import eval_sabre2 as base  # noqa: E402
