@@ -16,13 +16,14 @@ against real data rather than assumption.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 
-AGENTIC_SABRE_ROOT = Path("/home/henry_k/Agentic_SABRE")
+AGENTIC_SABRE_ROOT = Path(os.environ.get("AGENTIC_SABRE_ROOT", "/home/henry_k/Agentic_SABRE"))
 sys.path.insert(0, str(AGENTIC_SABRE_ROOT))
 
 import eval_sabre2 as base  # noqa: E402

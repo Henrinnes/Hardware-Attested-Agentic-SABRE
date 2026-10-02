@@ -1,0 +1,10 @@
+boot,scenario,n_trials,attestation_pass_rate,remote_key_release_rate,sealed_key_unseal_rate,detail
+secure_boot_on,benign_workload,100,1.0,1.0,1.0,reasons=quote_verified_pcrs_match_baseline; policy=allow; quote_matches_baseline_rate=1.00; reset_count=19
+secure_boot_off,benign_workload,100,0.0,0.0,0.0,reasons=pcr_0_mismatch_untrusted_platform; policy=deny_key; quote_matches_baseline_rate=0.00; reset_count=20
+secure_boot_on_rebooted,benign_workload,100,1.0,1.0,1.0,reasons=quote_verified_pcrs_match_baseline; policy=allow; quote_matches_baseline_rate=1.00; reset_count=21
+secure_boot_on_rebooted,replay_old_quote,100,0.0,0.0,,verdict from signed extraData only
+secure_boot_on_rebooted,forged_pcr_report,100,0.0,0.0,,baseline PCR values substituted for quoted ones
+secure_boot_on_rebooted,impostor_tpm_unwrap,100,1.0,0.0,,released blob intercepted and presented to a different TPM
+secure_boot_on_rebooted,post_containment,100,0.0,0.0,0.0,reasons=pcr_15_mismatch_untrusted_platform; policy=deny_key; quote_matches_baseline_rate=0.00; reset_count=21; trigger=quarantine; pcr15_reset_allowed=False; policy_if_still_flagged=deny_key+isolate
+rebooted_after_containment,benign_workload,100,0.0,0.0,1.0,reasons=platform_contained_pending_remediation; policy=deny_key; quote_matches_baseline_rate=1.00; reset_count=22
+after_remediation,benign_workload,100,1.0,1.0,1.0,reasons=quote_verified_pcrs_match_baseline; policy=allow; quote_matches_baseline_rate=1.00; reset_count=22

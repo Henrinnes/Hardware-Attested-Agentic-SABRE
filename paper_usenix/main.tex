@@ -42,8 +42,9 @@ boundary beats our own policy on the identical signal. An
 adversarial attack drives the caught rate from $34\%$ to $0\%$ at a small
 perturbation budget, while uncertainty \emph{decreases} rather than
 spikes as the attack strengthens. None of this touches the one property
-independent of the ML side: a TPM 2.0 backend denies key release at
-$100\%$ whenever the platform fails attestation, at a measured cost. The
+independent of the ML side: a TPM 2.0 backend, exercised on a host and
+inside a measured-boot vTPM guest, denies key release at $100\%$ whenever
+the platform fails attestation, at a measured cost. The
 result argues for a design principle, not just an architecture: hardware
 attestation must remain a hard gate, not one input blended into a
 continuous trust score with the learned side of the decision.
@@ -73,9 +74,10 @@ and missed detection on a trusted one. Any single-signal policy exhibits
 both by construction. We establish this directly, end to end on real
 components rather than simulation. This includes a real attestation
 backend (TPM 2.0 command sequence against
-\texttt{swtpm}/\texttt{tpm2-tools}, not a hash simulator, run as a host
-process rather than inside a confidential VM; Discussion and Limitations
-states this scope precisely). It includes a real, leak-safe three-agent
+\texttt{swtpm}/\texttt{tpm2-tools}, not a hash simulator, run both as a
+host process and as the vTPM of a measured-Secure-Boot KVM guest, but
+not inside a confidential VM; Discussion and Limitations states this
+scope precisely). It includes a real, leak-safe three-agent
 fused detector evaluated on held-out RanSMAP (not Gaussian-calibrated
 populations). It includes Mondrian conformal calibration exposing a
 genuine coverage failure under distribution shift. And it includes
@@ -84,10 +86,10 @@ mechanism traced rather than left as an unexplained gap.
 
 Our contributions:
 \begin{itemize}
-    \item A real TPM 2.0 attestation backend (key creation, PCR
-    extension, signed quoting, independent verification) against a live
-    \texttt{swtpm} instance, with $100\%$ replay- and tamper-detection
-    and measured (not estimated) round-trip latency.
+    \item A real TPM 2.0 attestation backend with $100\%$ replay-,
+    tamper- and forged-report detection and measured latency, enforcing
+    key release inside a measured-boot vTPM guest, revocable by a
+    ransomware verdict via a containment PCR.
     \item A leak-safe three-agent fused risk/uncertainty pipeline on
     held-out, family-shifted RanSMAP data, superseding a single-agent
     real-data check with the base framework's own headline-number
@@ -268,7 +270,7 @@ the limitation already stated above.
 \textbf{Scenario 1 (compromised platform, quiet guest).} Tampered boot
 chain, guest not yet infected: behavioural risk is low, so a risk-only
 policy would allow key release; attestation fails on the tampered
-measurement and denies it regardless.
+measurement and denies it regardless (\S\ref{sec:vm-attestation}).
 \textbf{Scenario 2 (trusted platform, active ransomware).} Platform
 attests cleanly. However, behaviour is near the decision boundary; an
 attestation-only policy would allow outright, ours escalates instead.
@@ -516,14 +518,22 @@ not.
 We replace the earlier pure-software simulator's $\mathrm{quote} =
 H(\mathrm{PCR}\,\|\,\mathrm{nonce})$ stand-in with a real TPM 2.0 command
 sequence against a live \texttt{swtpm} instance, verified via
-\texttt{tpm2-tools}. An attestation key (AK) is created once under the
-TPM's owner hierarchy (\texttt{TPM2\_CreatePrimary}, \texttt{TPM2\_Create},
-\texttt{TPM2\_Load}). Each measurement extends a PCR bank
-(\texttt{TPM2\_PCR\_Extend}). Each session's evidence is an
-RSA-signed \texttt{TPM2\_Quote} over the current PCR digest and a fresh
-nonce. Verification is independent signature and nonce checking
-(\texttt{tpm2\_checkquote}) plus a PCR-value comparison against the
-trusted baseline. No TPM protocol logic is reimplemented -- every
+\texttt{tpm2-tools}. The backend is split along the trust boundary: an
+\emph{attester} owns the TPM, and a \emph{verifier} judges only signed
+evidence and never reads the attester's TPM.
+
+The attestation key (AK) is a \emph{restricted} signing key created under
+the endorsement key (EK) (\texttt{tpm2\_createak}). A restricted key
+will not sign externally supplied data beginning with
+\texttt{TPM\_GENERATED\_VALUE}, so it cannot sign a fabricated
+\texttt{TPMS\_ATTEST}; an unrestricted key can (\S\ref{sec:evaluation}).
+Enrollment rejects unrestricted AKs and binds the AK to the EK by
+credential activation. \texttt{tpm2\_checkquote} verifies each
+\texttt{TPM2\_Quote}'s signature, that its signed \texttt{extraData} is
+the verifier's nonce, and that the reported PCR values hash to the
+signed \texttt{pcrDigest}; only those \emph{quoted} values are compared
+with the baseline. Released keys are credential blobs wrapped
+to the same EK and AK, so only the attested TPM can unwrap them. No TPM protocol logic is reimplemented -- every
 operation is a subprocess call to the \texttt{tpm2-tools} CLI.
 Correctness therefore rests on that independently-audited implementation,
 not on us. This is the central methodological improvement over a purely
@@ -538,12 +548,27 @@ derive a child key, and does not flush it afterward. Repeated
 create/load cycles therefore silently exhaust the TPM's small (here,
 3-slot) transient object memory, failing with
 \texttt{TPM\_RC\_OBJECT\_MEMORY} on a later, unrelated command -- an error
-that does not obviously point back to the real cause. Every operation in
-our backend explicitly flushes transient handles before returning to
-avoid this.
+that does not obviously point back to the real cause. Against a raw
+\texttt{swtpm} socket, every operation in our backend explicitly flushes
+transient handles before returning to avoid this.
 
 We validated the real backend rather than assert it behaves like the
 simulator (\S\ref{sec:evaluation}).
+
+\subsection{Attestation-Gated Key Release in a vTPM Guest}
+\label{sec:vm-attestation}
+A host-process \texttt{swtpm} has no boot to measure, so we also run the
+attester in a QEMU/KVM guest (Ubuntu 24.04, OVMF with Secure Boot,
+\texttt{swtpm} as vTPM) whose firmware, shim, GRUB and kernel measure a
+real boot chain. The baseline, taken from a verified quote of a
+known-good boot, covers PCRs 0, 2, 4 and 7 and a \emph{containment
+register}, PCR 15: unused by Ubuntu and, unlike PCRs 16 and 23, not
+software-resettable. When the policy returns \textsc{Quarantine},
+\textsc{Isolate} or \textsc{DenyKey}, the guest extends PCR 15, so every
+later quote fails until reboot. Release is TPM-enforced twice: a
+\emph{remote} key wrapped to the guest's EK and AK after quote and
+policy checks, and a \emph{local} key sealed in the guest under a
+\texttt{PolicyPCR} over the baseline PCRs.
 
 \subsection{Full Three-Agent Real-Data Pipeline}
 \label{sec:three-agent}
@@ -832,26 +857,32 @@ with a measured cost, shown directly by this comparison.
 
 \subsection{Robustness and Latency}
 Against the real backend (\S\ref{sec:real-attestation}), not the
-simulator: a quote recorded from a genuine session, replayed against a
-fresh nonce, is rejected in $100\%$ of $500$ trials (Wilson 95\% CI
-lower bound $99.2\%$) -- caught on nonce mismatch alone, before the
-signature is even checked. This exercises TPM 2.0's specified
-nonce-binding behaviour, not a novel mechanism of ours; we validate it
-because our own client-side verification logic has to invoke it
-correctly, not because the protocol itself is in question. Tampering a
-PCR (extending an unexpected measurement) after a quote was taken but
-before verification is caught in $100\%$ of $500$ trials (same CI
-bound), against the originally expected PCR value -- this one exercises
-our own PCR-comparison logic directly, the part this design actually
-adds. Both match the simulator's own $100\%$ figures reported earlier in
-this project's development, now confirmed against a real TPM command
-sequence rather than assumed to transfer.
+simulator: a quote recorded from a genuine session and replayed for a
+fresh nonce is rejected in $100\%$ of $500$ trials (Wilson 95\% CI
+lower bound $99.2\%$). The replayed quote claims the fresh nonce, so
+the verdict comes only from the nonce signed into \texttt{extraData}.
+This exercises TPM 2.0's specified nonce-binding behaviour, not a novel
+mechanism of ours; we validate it because our own verification logic
+has to invoke it correctly, not because the protocol itself is in
+question. A platform tampered (an unexpected measurement extended)
+\emph{before} it is quoted is caught in $100\%$ of $500$ trials (same CI
+bound), from the quoted PCR value alone -- this exercises our own
+PCR-comparison logic, the part this design actually adds -- as is a
+genuine quote sent with PCR values from an earlier trusted quote
+($100\%$ of $500$).
+
+AK attributes matter as much as the protocol. With an unrestricted key
+as AK, a tampered platform rewrote a genuine \texttt{TPMS\_ATTEST}'s
+\texttt{pcrDigest} to the baseline's and signed it (\texttt{TPM2\_Sign});
+a verifier accepting that key accepted all $500$ forgeries. With our
+restricted AK the TPM refused all $500$ (\texttt{TPM\_RC\_TICKET}), and
+enrollment rejects unrestricted keys outright.
 
 \texttt{TPM2\_Quote}-plus-verify round-trip latency, measured over $50$
 trials via subprocess-per-operation \texttt{tpm2-tools} CLI calls (a
 realistic integration pattern, not a micro-optimised persistent-session
-one): median $127.7\,\text{ms}$, mean $125.8\,\text{ms}$, p95
-$195.1\,\text{ms}$, p99 $199.1\,\text{ms}$. This is roughly four orders of
+one): median $20.0\,\text{ms}$, mean $20.4\,\text{ms}$, p95
+$22.0\,\text{ms}$, p99 $23.8\,\text{ms}$. This is roughly three orders of
 magnitude above the pure-software policy-fusion latency ($19.7\,\mu$s
 median, measured separately), and is dominated by process-spawn and
 TCP-socket overhead per CLI invocation, not by TPM computation itself. A
@@ -861,6 +892,40 @@ establish is the one this paper previously could only estimate from a
 citation: attestation cost is not negligible relative to policy-fusion
 cost, and any deployment latency budget must account for it explicitly
 rather than assume it away.
+
+\subsection{Key Release in a vTPM Guest}
+Table~\ref{tab:vm-attestation} reports the guest experiment
+(\S\ref{sec:vm-attestation}) with a fresh nonce per trial and a
+confident benign SABRE output unless stated. Booting without Secure Boot
+fails every quote (on PCR 0); a confident ransomware verdict on the
+attested guest yields \textsc{Quarantine}, PCR 15 is extended and cannot
+be reset, and release is denied on both paths until remediation; a blob
+presented to another TPM never unwraps. Replays and forged reports fail
+in the guest as on the host. All rates are $0\%$ or $100\%$ (Wilson 95\%
+CI within $3.7$ points).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Condition & Attest. & Remote key & Sealed key \\
+\midrule
+Trusted boot ($\times 3$) & $100\%$ & $100\%$ & $100\%$ \\
+Secure Boot off & $0\%$ & $0\%$ & $0\%$ \\
+Ransomware verdict & $0\%$ & $0\%$ & $0\%$ \\
+Impostor TPM & -- & $0\%$ & -- \\
+\bottomrule
+\end{tabular}
+\caption{vTPM guest, $100$ trials per boot: attestation, remote
+(wrapped) and local (sealed) key release. Trusted boot: initial,
+after Secure Boot off, and after remediation.}
+\label{tab:vm-attestation}
+\end{table}
+
+In the guest, \texttt{tpm2\_quote} takes a median of $49$--$51\,\text{ms}$;
+a full release takes $347$--$351\,\text{ms}$ end to end, dominated by one
+SSH round trip per CLI call -- an upper bound, not an optimised deployment.
 
 \subsection{Adversarial Robustness of the Behavioural Detector}
 \label{sec:adversarial}
@@ -1096,22 +1161,22 @@ evaluation, and TPM attestation all replace a prior version's
 simulated or citation-based counterparts with real, measured results.
 Several limitations remain.
 
-\textbf{Nothing in this paper ran inside a Protected VM.} \texttt{swtpm}
+\textbf{Nothing in this paper ran inside a confidential VM.} \texttt{swtpm}
 is a real TPM 2.0 implementation exercised through the genuine command
-protocol, not a timing or behavioural model of one. However, every
-experiment in this paper, including this one, ran as an ordinary host
-process on bare-metal Linux, not inside any virtual machine, confidential
-or otherwise. No hypervisor-enforced isolation was exercised, and no
-SEV-SNP or TDX attestation report was ever generated. The CVM-report half
-of the attestation composition this design specifies
-(\S\ref{sec:attestation-composition}) is validated here as an
-architecture, not as running code. ``Protected Virtual Machine''
+protocol, not a timing or behavioural model of one. Attestation also ran
+inside an ordinary KVM guest (\S\ref{sec:vm-attestation}), but its vTPM
+is supplied by a hypervisor our setup trusts, no SEV-SNP or TDX report
+was ever generated, and every other experiment ran on bare-metal Linux.
+The CVM-report half of the attestation composition this design specifies
+(\S\ref{sec:attestation-composition}), which removes that trust, is
+validated here as an architecture, not as running code. ``Protected Virtual Machine''
 throughout this paper names the deployment context the design targets,
 not an environment any experiment here executed in. Our measured
-attestation latency (\S\ref{sec:evaluation}) is therefore bare-metal
-subprocess-per-call CLI overhead, not a confidential-VM deployment's
-overhead, which would very likely differ from it, and not an optimised
-persistent-session integration either. Closing this gap requires three bounded, well-understood steps, not new
+attestation latency (\S\ref{sec:evaluation}) is therefore host and
+ordinary-guest subprocess-per-call CLI overhead, not a confidential-VM
+deployment's overhead, which would very likely differ from it, and not an optimised
+persistent-session integration either, and the EK is trusted on first
+use. Closing this gap requires three bounded, well-understood steps, not new
 science: obtain a SEV-SNP- or TDX-capable instance, generate one genuine
 CVM attestation report from inside it, and validate that report against
 the vTPM quote this paper's backend already produces. This is
@@ -1168,8 +1233,10 @@ mitigation is not yet evaluated as a system.
 
 \textbf{Key lifecycle is a design, not an implementation.} Session-bound
 ephemeral keys and broker-side revocation (\S\ref{sec:key-lifecycle}) are
-specified precisely enough to be evaluable. However, no key broker has
-been built or tested against this design in this work.
+specified precisely enough to be evaluable. TPM-bound release and its
+revocation by containment are measured (\S\ref{sec:vm-attestation}), but
+no key broker deriving per-session keys has been built or tested against
+this design in this work; containment, too, only stops future releases.
 
 \textbf{Data remains a research testbed, not production telemetry.}
 RanSMAP captures real ransomware and benign execution. However, this
@@ -1199,10 +1266,11 @@ signal, with the mechanism traced rather than left unexplained
 shows the behavioural detector's own uncertainty gate offers no
 protection against a small, properly-constructed perturbation
 (\S\ref{sec:adversarial}). The hardware-attested half holds up
-unweakened by any of this: a real TPM 2.0 backend -- key creation, PCR
-extension, signed quoting, independent verification against
-\texttt{swtpm} -- achieves $100\%$ replay and tamper detection, at a
-measured, not estimated, latency cost.
+unweakened by any of this: a real TPM 2.0 backend with a restricted,
+EK-bound attestation key achieves $100\%$ replay, tamper and
+forged-report detection at a measured latency cost, and inside a
+measured-boot vTPM guest the TPM itself withholds keys from a tampered
+or flagged platform.
 
 That asymmetry is this paper's finding, not an afterthought: the
 machine-learned side of a key-release decision is fragile in ways this
@@ -1239,8 +1307,9 @@ Transformation) is standard and published, and the vulnerability it
 demonstrates is disclosed as a finding, not released as offensive
 tooling. No third-party TPM hardware, cloud account, or shared service
 was used; all attestation experiments ran against a local, unprivileged
-software TPM (\texttt{swtpm}) under our own control, so no other party's
-availability or integrity could be affected.
+software TPM (\texttt{swtpm}) under our own control, on the host or as
+a local KVM guest's vTPM, so no other party's availability or integrity
+could be affected.
 
 \bibliographystyle{plain}
 \bibliography{references}

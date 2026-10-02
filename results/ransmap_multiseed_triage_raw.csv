@@ -1,0 +1,786 @@
+seed,metric,method,value
+0,fair3way_cost,logistic_regression_3way,1.6791746401530911
+0,fair3way_cost,decision_tree_depth3_3way,1.7449871037523923
+0,fair3way_cost,random_forest_3way,2.557284299858557
+0,fair3way_cost,gradient_boosting_3way,1.9867709460021632
+0,fair3way_cost,mlp_3way,1.6747649554871455
+0,fair3way_cost,learned_monotonic_escalate_3way,1.6785090273733254
+0,fair3way_cost,our_fused_policy_default_3term,3.85747566353274
+0,fair3way_cost,our_fused_policy_tuned_3term,1.7677843414593561
+0,fair3way_cost,trivial_allow_all,5.023712455279141
+0,fair3way_cost,trivial_contain_all,1.4928862634162576
+0,fair3way_cost,trivial_escalate_all,1.0
+0,roc_auc,logistic_regression,0.6931091245718541
+0,pr_auc,logistic_regression,0.6750696767527858
+0,roc_auc,decision_tree_depth3,0.6710664703436781
+0,pr_auc,decision_tree_depth3,0.6361073526347171
+0,roc_auc,random_forest,0.6765667464471101
+0,pr_auc,random_forest,0.6525272025914972
+0,roc_auc,gradient_boosting,0.6840328645879226
+0,pr_auc,gradient_boosting,0.6639797673168772
+0,roc_auc,mlp,0.688121776151143
+0,pr_auc,mlp,0.6704484352680614
+0,roc_auc,learned_monotonic_escalate,0.6931210730856391
+0,pr_auc,learned_monotonic_escalate,0.6721375035371302
+0,roc_auc,fused_risk,0.6996123143404483
+0,pr_auc,fused_risk,0.6801835943095608
+0,rate_miss@0.000,logistic_regression,0.9181848294137132
+0,rate_esc_precision@0.000,logistic_regression,
+0,rate_false_containment@0.000,logistic_regression,0.017722788831299113
+0,rate_miss@0.000,learned_monotonic_escalate,0.9173567406425969
+0,rate_esc_precision@0.000,learned_monotonic_escalate,
+0,rate_false_containment@0.000,learned_monotonic_escalate,0.016886808226049155
+0,rate_miss@0.000,fused_risk [risk-ranked],0.9160317986088109
+0,rate_esc_precision@0.000,fused_risk [risk-ranked],
+0,rate_false_containment@0.000,fused_risk [risk-ranked],0.015549239257649223
+0,rate_miss@0.025,logistic_regression,0.8809208347134813
+0,rate_esc_precision@0.025,logistic_regression,0.75
+0,rate_false_containment@0.025,logistic_regression,0.017722788831299113
+0,rate_miss@0.025,learned_monotonic_escalate,0.8786021861543557
+0,rate_esc_precision@0.025,learned_monotonic_escalate,0.78
+0,rate_false_containment@0.025,learned_monotonic_escalate,0.016886808226049155
+0,rate_miss@0.025,fused_risk [risk-ranked],0.8777740973832395
+0,rate_esc_precision@0.025,fused_risk [risk-ranked],0.77
+0,rate_false_containment@0.025,fused_risk [risk-ranked],0.015549239257649223
+0,rate_miss@0.050,logistic_regression,0.8415038092083471
+0,rate_esc_precision@0.050,logistic_regression,0.7716666666666666
+0,rate_false_containment@0.050,logistic_regression,0.017722788831299113
+0,rate_miss@0.050,decision_tree_depth3,0.843988075521696
+0,rate_esc_precision@0.050,decision_tree_depth3,0.89
+0,rate_false_containment@0.050,decision_tree_depth3,0.032101655241598394
+0,rate_miss@0.050,random_forest,0.8471348128519377
+0,rate_esc_precision@0.050,random_forest,0.825
+0,rate_false_containment@0.050,random_forest,0.028757732820598562
+0,rate_miss@0.050,gradient_boosting,0.8413381914541239
+0,rate_esc_precision@0.050,gradient_boosting,0.7933333333333333
+0,rate_false_containment@0.050,gradient_boosting,0.019729142283899014
+0,rate_miss@0.050,mlp,0.8453130175554819
+0,rate_esc_precision@0.050,mlp,0.75
+0,rate_false_containment@0.050,mlp,0.019394750041799032
+0,rate_miss@0.050,learned_monotonic_escalate,0.8415038092083471
+0,rate_esc_precision@0.050,learned_monotonic_escalate,0.7633333333333333
+0,rate_false_containment@0.050,learned_monotonic_escalate,0.016886808226049155
+0,rate_miss@0.050,fused_risk [risk-ranked],0.8408413381914541
+0,rate_esc_precision@0.050,fused_risk [risk-ranked],0.7566666666666667
+0,rate_false_containment@0.050,fused_risk [risk-ranked],0.015549239257649223
+0,rate_miss@0.075,logistic_regression,0.8082146406094733
+0,rate_esc_precision@0.075,logistic_regression,0.7369589345172031
+0,rate_false_containment@0.075,logistic_regression,0.017722788831299113
+0,rate_miss@0.075,learned_monotonic_escalate,0.8083802583636965
+0,rate_esc_precision@0.075,learned_monotonic_escalate,0.730299667036626
+0,rate_false_containment@0.075,learned_monotonic_escalate,0.016886808226049155
+0,rate_miss@0.075,fused_risk [risk-ranked],0.8073865518383571
+0,rate_esc_precision@0.075,fused_risk [risk-ranked],0.7280799112097669
+0,rate_false_containment@0.075,fused_risk [risk-ranked],0.015549239257649223
+0,rate_miss@0.100,logistic_regression,0.7774097383239483
+0,rate_esc_precision@0.100,logistic_regression,0.7077435470441299
+0,rate_false_containment@0.100,logistic_regression,0.017722788831299113
+0,rate_miss@0.100,decision_tree_depth3,0.7747598542563763
+0,rate_esc_precision@0.100,decision_tree_depth3,0.7926727726894255
+0,rate_false_containment@0.100,decision_tree_depth3,0.032101655241598394
+0,rate_miss@0.100,random_forest,0.7793971513746274
+0,rate_esc_precision@0.100,random_forest,0.7527060782681099
+0,rate_false_containment@0.100,random_forest,0.028757732820598562
+0,rate_miss@0.100,gradient_boosting,0.7775753560781716
+0,rate_esc_precision@0.100,gradient_boosting,0.7169025811823481
+0,rate_false_containment@0.100,gradient_boosting,0.019729142283899014
+0,rate_miss@0.100,mlp,0.7775753560781716
+0,rate_esc_precision@0.100,mlp,0.7152373022481265
+0,rate_false_containment@0.100,mlp,0.019394750041799032
+0,rate_miss@0.100,learned_monotonic_escalate,0.7774097383239483
+0,rate_esc_precision@0.100,learned_monotonic_escalate,0.7035803497085762
+0,rate_false_containment@0.100,learned_monotonic_escalate,0.016886808226049155
+0,rate_miss@0.100,fused_risk [risk-ranked],0.777244120569725
+0,rate_esc_precision@0.100,fused_risk [risk-ranked],0.697751873438801
+0,rate_false_containment@0.100,fused_risk [risk-ranked],0.015549239257649223
+0,rate_miss@0.150,logistic_regression,0.7177873468035774
+0,rate_esc_precision@0.150,logistic_regression,0.6714761376248612
+0,rate_false_containment@0.150,logistic_regression,0.017722788831299113
+0,rate_miss@0.150,learned_monotonic_escalate,0.7179529645578006
+0,rate_esc_precision@0.150,learned_monotonic_escalate,0.6681465038845728
+0,rate_false_containment@0.150,learned_monotonic_escalate,0.016886808226049155
+0,rate_miss@0.150,fused_risk [risk-ranked],0.7176217290493541
+0,rate_esc_precision@0.150,fused_risk [risk-ranked],0.6648168701442841
+0,rate_false_containment@0.150,fused_risk [risk-ranked],0.015549239257649223
+0,rate_miss@0.200,logistic_regression,0.6578337197747599
+0,rate_esc_precision@0.200,logistic_regression,0.6541822721598003
+0,rate_false_containment@0.200,logistic_regression,0.017722788831299113
+0,rate_miss@0.200,decision_tree_depth3,0.651374627360053
+0,rate_esc_precision@0.200,decision_tree_depth3,0.706200582605077
+0,rate_false_containment@0.200,decision_tree_depth3,0.032101655241598394
+0,rate_miss@0.200,random_forest,0.6589930440543226
+0,rate_esc_precision@0.200,random_forest,0.6787349146899708
+0,rate_false_containment@0.200,random_forest,0.028757732820598562
+0,rate_miss@0.200,gradient_boosting,0.6621397813845644
+0,rate_esc_precision@0.200,gradient_boosting,0.6483562213899292
+0,rate_false_containment@0.200,gradient_boosting,0.019729142283899014
+0,rate_miss@0.200,mlp,0.6589930440543226
+0,rate_esc_precision@0.200,mlp,0.6554307116104869
+0,rate_false_containment@0.200,mlp,0.019394750041799032
+0,rate_miss@0.200,learned_monotonic_escalate,0.6624710168930109
+0,rate_esc_precision@0.200,learned_monotonic_escalate,0.6404494382022472
+0,rate_false_containment@0.200,learned_monotonic_escalate,0.016886808226049155
+0,rate_miss@0.200,fused_risk [risk-ranked],0.6583305730374296
+0,rate_esc_precision@0.200,fused_risk [risk-ranked],0.6475239284228048
+0,rate_false_containment@0.200,fused_risk [risk-ranked],0.015549239257649223
+0,rate_miss@0.300,logistic_regression,0.5450480291487247
+0,rate_esc_precision@0.300,logistic_regression,0.6249653259361997
+0,rate_false_containment@0.300,logistic_regression,0.017722788831299113
+0,rate_miss@0.300,learned_monotonic_escalate,0.5457105001656177
+0,rate_esc_precision@0.300,learned_monotonic_escalate,0.6224687933425798
+0,rate_false_containment@0.300,learned_monotonic_escalate,0.016886808226049155
+0,rate_miss@0.300,fused_risk [risk-ranked],0.5455448824113945
+0,rate_esc_precision@0.300,fused_risk [risk-ranked],0.6205270457697643
+0,rate_false_containment@0.300,fused_risk [risk-ranked],0.015549239257649223
+0,rate_miss@0.000,our_fused_policy [uncertainty-gated],0.9324279562769129
+0,rate_esc_precision@0.000,our_fused_policy [uncertainty-gated],
+0,rate_false_containment@0.000,our_fused_policy [uncertainty-gated],0.032101655241598394
+0,rate_miss@0.025,our_fused_policy [uncertainty-gated],0.8893673401788672
+0,rate_esc_precision@0.025,our_fused_policy [uncertainty-gated],0.8666666666666667
+0,rate_false_containment@0.025,our_fused_policy [uncertainty-gated],0.032101655241598394
+0,rate_miss@0.050,our_fused_policy [uncertainty-gated],0.84928784365684
+0,rate_esc_precision@0.050,our_fused_policy [uncertainty-gated],0.8366666666666667
+0,rate_false_containment@0.050,our_fused_policy [uncertainty-gated],0.032101655241598394
+0,rate_miss@0.075,our_fused_policy [uncertainty-gated],0.8123550844650547
+0,rate_esc_precision@0.075,our_fused_policy [uncertainty-gated],0.804661487236404
+0,rate_false_containment@0.075,our_fused_policy [uncertainty-gated],0.032101655241598394
+0,rate_miss@0.100,our_fused_policy [uncertainty-gated],0.7853593905266645
+0,rate_esc_precision@0.100,our_fused_policy [uncertainty-gated],0.6727726894254787
+0,rate_false_containment@0.100,our_fused_policy [uncertainty-gated],0.018725965557599065
+0,rate_miss@0.150,our_fused_policy [uncertainty-gated],0.7174561112951309
+0,rate_esc_precision@0.150,our_fused_policy [uncertainty-gated],0.7203107658157603
+0,rate_false_containment@0.150,our_fused_policy [uncertainty-gated],0.032101655241598394
+0,rate_miss@0.200,our_fused_policy [uncertainty-gated],0.6614773103676714
+0,rate_esc_precision@0.200,our_fused_policy [uncertainty-gated],0.663337494798169
+0,rate_false_containment@0.200,our_fused_policy [uncertainty-gated],0.025079418157498746
+0,rate_miss@0.300,our_fused_policy [uncertainty-gated],0.5450480291487247
+0,rate_esc_precision@0.300,our_fused_policy [uncertainty-gated],0.6488210818307906
+0,rate_false_containment@0.300,our_fused_policy [uncertainty-gated],0.032101655241598394
+1,fair3way_cost,logistic_regression_3way,1.713620101505949
+1,fair3way_cost,decision_tree_depth3_3way,1.653548548132124
+1,fair3way_cost,random_forest_3way,2.5175139362675765
+1,fair3way_cost,gradient_boosting_3way,1.7473999500790416
+1,fair3way_cost,mlp_3way,1.708295199267826
+1,fair3way_cost,learned_monotonic_escalate_3way,1.7301772194026124
+1,fair3way_cost,our_fused_policy_default_3term,3.8226141941925285
+1,fair3way_cost,our_fused_policy_tuned_3term,1.7901655711789666
+1,fair3way_cost,trivial_allow_all,5.023712455279141
+1,fair3way_cost,trivial_contain_all,1.4928862634162576
+1,fair3way_cost,trivial_escalate_all,1.0
+1,roc_auc,logistic_regression,0.6982667289300075
+1,pr_auc,logistic_regression,0.6787781121242982
+1,roc_auc,decision_tree_depth3,0.6740888212917144
+1,pr_auc,decision_tree_depth3,0.6340102833855294
+1,roc_auc,random_forest,0.6754496365575011
+1,pr_auc,random_forest,0.6524369865943432
+1,roc_auc,gradient_boosting,0.6859707252274357
+1,pr_auc,gradient_boosting,0.6688794912735337
+1,roc_auc,mlp,0.6855013410856804
+1,pr_auc,mlp,0.6721549760008347
+1,roc_auc,learned_monotonic_escalate,0.6927392606121217
+1,pr_auc,learned_monotonic_escalate,0.6719667512836524
+1,roc_auc,fused_risk,0.7017921220001131
+1,pr_auc,fused_risk,0.6833448711761695
+1,rate_miss@0.000,logistic_regression,0.918681682676383
+1,rate_esc_precision@0.000,logistic_regression,
+1,rate_false_containment@0.000,logistic_regression,0.01822437719444909
+1,rate_miss@0.000,learned_monotonic_escalate,0.9155349453461411
+1,rate_esc_precision@0.000,learned_monotonic_escalate,
+1,rate_false_containment@0.000,learned_monotonic_escalate,0.015047650894499248
+1,rate_miss@0.000,fused_risk [risk-ranked],0.9161974163630341
+1,rate_esc_precision@0.000,fused_risk [risk-ranked],
+1,rate_false_containment@0.000,fused_risk [risk-ranked],0.015716435378699215
+1,rate_miss@0.025,logistic_regression,0.8815833057303742
+1,rate_esc_precision@0.025,logistic_regression,0.7466666666666667
+1,rate_false_containment@0.025,logistic_regression,0.01822437719444909
+1,rate_miss@0.025,learned_monotonic_escalate,0.8790990394170255
+1,rate_esc_precision@0.025,learned_monotonic_escalate,0.7333333333333333
+1,rate_false_containment@0.025,learned_monotonic_escalate,0.015047650894499248
+1,rate_miss@0.025,fused_risk [risk-ranked],0.8790990394170255
+1,rate_esc_precision@0.025,fused_risk [risk-ranked],0.7466666666666667
+1,rate_false_containment@0.025,fused_risk [risk-ranked],0.015716435378699215
+1,rate_miss@0.050,logistic_regression,0.8449817820470354
+1,rate_esc_precision@0.050,logistic_regression,0.7416666666666667
+1,rate_false_containment@0.050,logistic_regression,0.01822437719444909
+1,rate_miss@0.050,decision_tree_depth3,0.8468035773434912
+1,rate_esc_precision@0.050,decision_tree_depth3,0.7566666666666667
+1,rate_false_containment@0.050,decision_tree_depth3,0.02156829961544892
+1,rate_miss@0.050,random_forest,0.8481285193772773
+1,rate_esc_precision@0.050,random_forest,0.7966666666666666
+1,rate_false_containment@0.050,random_forest,0.026918575489048652
+1,rate_miss@0.050,gradient_boosting,0.8424975157336867
+1,rate_esc_precision@0.050,gradient_boosting,0.7516666666666667
+1,rate_false_containment@0.050,gradient_boosting,0.016719612104999164
+1,rate_miss@0.050,mlp,0.8426631334879099
+1,rate_esc_precision@0.050,mlp,0.7466666666666667
+1,rate_false_containment@0.050,mlp,0.016385219862899182
+1,rate_miss@0.050,learned_monotonic_escalate,0.844650546538589
+1,rate_esc_precision@0.050,learned_monotonic_escalate,0.7133333333333334
+1,rate_false_containment@0.050,learned_monotonic_escalate,0.015047650894499248
+1,rate_miss@0.050,fused_risk [risk-ranked],0.8421662802252401
+1,rate_esc_precision@0.050,fused_risk [risk-ranked],0.745
+1,rate_false_containment@0.050,fused_risk [risk-ranked],0.015716435378699215
+1,rate_miss@0.075,logistic_regression,0.8075521695925804
+1,rate_esc_precision@0.075,logistic_regression,0.7447280799112098
+1,rate_false_containment@0.075,logistic_regression,0.01822437719444909
+1,rate_miss@0.075,learned_monotonic_escalate,0.8087114938721431
+1,rate_esc_precision@0.075,learned_monotonic_escalate,0.7158712541620422
+1,rate_false_containment@0.075,learned_monotonic_escalate,0.015047650894499248
+1,rate_miss@0.075,fused_risk [risk-ranked],0.8087114938721431
+1,rate_esc_precision@0.075,fused_risk [risk-ranked],0.7203107658157603
+1,rate_false_containment@0.075,fused_risk [risk-ranked],0.015716435378699215
+1,rate_miss@0.100,logistic_regression,0.7770785028155018
+1,rate_esc_precision@0.100,logistic_regression,0.7119067443796836
+1,rate_false_containment@0.100,logistic_regression,0.01822437719444909
+1,rate_miss@0.100,decision_tree_depth3,0.7812189466710832
+1,rate_esc_precision@0.100,decision_tree_depth3,0.7077435470441299
+1,rate_false_containment@0.100,decision_tree_depth3,0.02156829961544892
+1,rate_miss@0.100,random_forest,0.7807220934084134
+1,rate_esc_precision@0.100,random_forest,0.7368859283930058
+1,rate_false_containment@0.100,random_forest,0.026918575489048652
+1,rate_miss@0.100,gradient_boosting,0.7789002981119576
+1,rate_esc_precision@0.100,gradient_boosting,0.6952539550374688
+1,rate_false_containment@0.100,gradient_boosting,0.016719612104999164
+1,rate_miss@0.100,mlp,0.776581649552832
+1,rate_esc_precision@0.100,mlp,0.7052456286427977
+1,rate_false_containment@0.100,mlp,0.016385219862899182
+1,rate_miss@0.100,learned_monotonic_escalate,0.7777409738323948
+1,rate_esc_precision@0.100,learned_monotonic_escalate,0.6927560366361366
+1,rate_false_containment@0.100,learned_monotonic_escalate,0.015047650894499248
+1,rate_miss@0.100,fused_risk [risk-ranked],0.776581649552832
+1,rate_esc_precision@0.100,fused_risk [risk-ranked],0.7019150707743547
+1,rate_false_containment@0.100,fused_risk [risk-ranked],0.015716435378699215
+1,rate_miss@0.150,logistic_regression,0.7144749917191123
+1,rate_esc_precision@0.150,logistic_regression,0.6842397336293008
+1,rate_false_containment@0.150,logistic_regression,0.01822437719444909
+1,rate_miss@0.150,learned_monotonic_escalate,0.7187810533289168
+1,rate_esc_precision@0.150,learned_monotonic_escalate,0.6592674805771365
+1,rate_false_containment@0.150,learned_monotonic_escalate,0.015047650894499248
+1,rate_miss@0.150,fused_risk [risk-ranked],0.713646902947996
+1,rate_esc_precision@0.150,fused_risk [risk-ranked],0.6786903440621531
+1,rate_false_containment@0.150,fused_risk [risk-ranked],0.015716435378699215
+1,rate_miss@0.200,logistic_regression,0.6556806889698575
+1,rate_esc_precision@0.200,logistic_regression,0.6608406158967957
+1,rate_false_containment@0.200,logistic_regression,0.01822437719444909
+1,rate_miss@0.200,decision_tree_depth3,0.6540245114276251
+1,rate_esc_precision@0.200,decision_tree_depth3,0.6733250104036621
+1,rate_false_containment@0.200,decision_tree_depth3,0.02156829961544892
+1,rate_miss@0.200,random_forest,0.6591586618085459
+1,rate_esc_precision@0.200,random_forest,0.6737411568872244
+1,rate_false_containment@0.200,random_forest,0.026918575489048652
+1,rate_miss@0.200,gradient_boosting,0.6614773103676714
+1,rate_esc_precision@0.200,gradient_boosting,0.6425301706200582
+1,rate_false_containment@0.200,gradient_boosting,0.016719612104999164
+1,rate_miss@0.200,mlp,0.6589930440543226
+1,rate_esc_precision@0.200,mlp,0.6479400749063671
+1,rate_false_containment@0.200,mlp,0.016385219862899182
+1,rate_miss@0.200,learned_monotonic_escalate,0.6634647234183505
+1,rate_esc_precision@0.200,learned_monotonic_escalate,0.6333749479816896
+1,rate_false_containment@0.200,learned_monotonic_escalate,0.015047650894499248
+1,rate_miss@0.200,fused_risk [risk-ranked],0.6556806889698575
+1,rate_esc_precision@0.200,fused_risk [risk-ranked],0.6545984186433624
+1,rate_false_containment@0.200,fused_risk [risk-ranked],0.015716435378699215
+1,rate_miss@0.300,logistic_regression,0.534779728386883
+1,rate_esc_precision@0.300,logistic_regression,0.6429958391123439
+1,rate_false_containment@0.300,logistic_regression,0.01822437719444909
+1,rate_miss@0.300,learned_monotonic_escalate,0.5475322954620735
+1,rate_esc_precision@0.300,learned_monotonic_escalate,0.616366158113731
+1,rate_false_containment@0.300,learned_monotonic_escalate,0.015047650894499248
+1,rate_miss@0.300,fused_risk [risk-ranked],0.5342828751242134
+1,rate_esc_precision@0.300,fused_risk [risk-ranked],0.6396671289875173
+1,rate_false_containment@0.300,fused_risk [risk-ranked],0.015716435378699215
+1,rate_miss@0.000,our_fused_policy [uncertainty-gated],0.9438555813183174
+1,rate_esc_precision@0.000,our_fused_policy [uncertainty-gated],
+1,rate_false_containment@0.000,our_fused_policy [uncertainty-gated],0.04363818759404782
+1,rate_miss@0.025,our_fused_policy [uncertainty-gated],0.9004637297118251
+1,rate_esc_precision@0.025,our_fused_policy [uncertainty-gated],0.8733333333333333
+1,rate_false_containment@0.025,our_fused_policy [uncertainty-gated],0.04363818759404782
+1,rate_miss@0.050,our_fused_policy [uncertainty-gated],0.8608810864524677
+1,rate_esc_precision@0.050,our_fused_policy [uncertainty-gated],0.835
+1,rate_false_containment@0.050,our_fused_policy [uncertainty-gated],0.04363818759404782
+1,rate_miss@0.075,our_fused_policy [uncertainty-gated],0.8236170917522359
+1,rate_esc_precision@0.075,our_fused_policy [uncertainty-gated],0.8057713651498335
+1,rate_false_containment@0.075,our_fused_policy [uncertainty-gated],0.04363818759404782
+1,rate_miss@0.100,our_fused_policy [uncertainty-gated],0.7894998343822458
+1,rate_esc_precision@0.100,our_fused_policy [uncertainty-gated],0.7760199833472107
+1,rate_false_containment@0.100,our_fused_policy [uncertainty-gated],0.04363818759404782
+1,rate_miss@0.150,our_fused_policy [uncertainty-gated],0.7268963232858563
+1,rate_esc_precision@0.150,our_fused_policy [uncertainty-gated],0.7269700332963374
+1,rate_false_containment@0.150,our_fused_policy [uncertainty-gated],0.04363818759404782
+1,rate_miss@0.200,our_fused_policy [uncertainty-gated],0.665783371977476
+1,rate_esc_precision@0.200,our_fused_policy [uncertainty-gated],0.6987099459009571
+1,rate_false_containment@0.200,our_fused_policy [uncertainty-gated],0.04363818759404782
+1,rate_miss@0.300,our_fused_policy [uncertainty-gated],0.5435574693607155
+1,rate_esc_precision@0.300,our_fused_policy [uncertainty-gated],0.6704576976421637
+1,rate_false_containment@0.300,our_fused_policy [uncertainty-gated],0.04363818759404782
+2,fair3way_cost,logistic_regression_3way,1.555537066311673
+2,fair3way_cost,decision_tree_depth3_3way,1.7478159580663948
+2,fair3way_cost,random_forest_3way,2.626757633746568
+2,fair3way_cost,gradient_boosting_3way,2.0812879607288464
+2,fair3way_cost,mlp_3way,1.774107662867127
+2,fair3way_cost,learned_monotonic_escalate_3way,1.7671187286795906
+2,fair3way_cost,our_fused_policy_default_3term,3.84016973125884
+2,fair3way_cost,our_fused_policy_tuned_3term,1.8127964056909893
+2,fair3way_cost,trivial_allow_all,5.023712455279141
+2,fair3way_cost,trivial_contain_all,1.4928862634162576
+2,fair3way_cost,trivial_escalate_all,1.0
+2,roc_auc,logistic_regression,0.6950974375685309
+2,pr_auc,logistic_regression,0.6804117347157961
+2,roc_auc,decision_tree_depth3,0.6734364988966108
+2,pr_auc,decision_tree_depth3,0.6405536463483439
+2,roc_auc,random_forest,0.6780318031500768
+2,pr_auc,random_forest,0.6552981089229122
+2,roc_auc,gradient_boosting,0.6888489740532553
+2,pr_auc,gradient_boosting,0.6718009807096257
+2,roc_auc,mlp,0.6873586773263839
+2,pr_auc,mlp,0.6755784384493511
+2,roc_auc,learned_monotonic_escalate,0.6963994794380062
+2,pr_auc,learned_monotonic_escalate,0.6763723279542804
+2,roc_auc,fused_risk,0.7009252524791574
+2,pr_auc,fused_risk,0.6820526095016686
+2,rate_miss@0.000,logistic_regression,0.9165286518714806
+2,rate_esc_precision@0.000,logistic_regression,
+2,rate_false_containment@0.000,logistic_regression,0.016050827620799197
+2,rate_miss@0.000,learned_monotonic_escalate,0.9161974163630341
+2,rate_esc_precision@0.000,learned_monotonic_escalate,
+2,rate_false_containment@0.000,learned_monotonic_escalate,0.015716435378699215
+2,rate_miss@0.000,fused_risk [risk-ranked],0.9160317986088109
+2,rate_esc_precision@0.000,fused_risk [risk-ranked],
+2,rate_false_containment@0.000,fused_risk [risk-ranked],0.015549239257649223
+2,rate_miss@0.025,logistic_regression,0.878105332891686
+2,rate_esc_precision@0.025,logistic_regression,0.7733333333333333
+2,rate_false_containment@0.025,logistic_regression,0.016050827620799197
+2,rate_miss@0.025,learned_monotonic_escalate,0.8776084796290162
+2,rate_esc_precision@0.025,learned_monotonic_escalate,0.7766666666666666
+2,rate_false_containment@0.025,learned_monotonic_escalate,0.015716435378699215
+2,rate_miss@0.025,fused_risk [risk-ranked],0.8766147731036767
+2,rate_esc_precision@0.025,fused_risk [risk-ranked],0.7933333333333333
+2,rate_false_containment@0.025,fused_risk [risk-ranked],0.015549239257649223
+2,rate_miss@0.050,logistic_regression,0.8398476316661146
+2,rate_esc_precision@0.050,logistic_regression,0.7716666666666666
+2,rate_false_containment@0.050,logistic_regression,0.016050827620799197
+2,rate_miss@0.050,decision_tree_depth3,0.8408413381914541
+2,rate_esc_precision@0.050,decision_tree_depth3,0.8333333333333334
+2,rate_false_containment@0.050,decision_tree_depth3,0.02324026082594884
+2,rate_miss@0.050,random_forest,0.8464723418350447
+2,rate_esc_precision@0.050,random_forest,0.7216666666666667
+2,rate_false_containment@0.050,random_forest,0.017722788831299113
+2,rate_miss@0.050,gradient_boosting,0.8400132494203378
+2,rate_esc_precision@0.050,gradient_boosting,0.79
+2,rate_false_containment@0.050,gradient_boosting,0.018057181073399098
+2,rate_miss@0.050,mlp,0.8424975157336867
+2,rate_esc_precision@0.050,mlp,0.7616666666666667
+2,rate_false_containment@0.050,mlp,0.017722788831299113
+2,rate_miss@0.050,learned_monotonic_escalate,0.8396820139118913
+2,rate_esc_precision@0.050,learned_monotonic_escalate,0.77
+2,rate_false_containment@0.050,learned_monotonic_escalate,0.015716435378699215
+2,rate_miss@0.050,fused_risk [risk-ranked],0.8396820139118913
+2,rate_esc_precision@0.050,fused_risk [risk-ranked],0.7683333333333333
+2,rate_false_containment@0.050,fused_risk [risk-ranked],0.015549239257649223
+2,rate_miss@0.075,logistic_regression,0.804736667770785
+2,rate_esc_precision@0.075,logistic_regression,0.7491675915649278
+2,rate_false_containment@0.075,logistic_regression,0.016050827620799197
+2,rate_miss@0.075,learned_monotonic_escalate,0.8057303742961246
+2,rate_esc_precision@0.075,learned_monotonic_escalate,0.7402885682574917
+2,rate_false_containment@0.075,learned_monotonic_escalate,0.015716435378699215
+2,rate_miss@0.075,fused_risk [risk-ranked],0.804736667770785
+2,rate_esc_precision@0.075,fused_risk [risk-ranked],0.7458379578246392
+2,rate_false_containment@0.075,fused_risk [risk-ranked],0.015549239257649223
+2,rate_miss@0.100,logistic_regression,0.7734349122225903
+2,rate_esc_precision@0.100,logistic_regression,0.7194004995836802
+2,rate_false_containment@0.100,logistic_regression,0.016050827620799197
+2,rate_miss@0.100,decision_tree_depth3,0.770619410400795
+2,rate_esc_precision@0.100,decision_tree_depth3,0.7693588676103247
+2,rate_false_containment@0.100,decision_tree_depth3,0.02324026082594884
+2,rate_miss@0.100,random_forest,0.7760847962901624
+2,rate_esc_precision@0.100,random_forest,0.7144046627810158
+2,rate_false_containment@0.100,random_forest,0.017722788831299113
+2,rate_miss@0.100,gradient_boosting,0.7749254720105996
+2,rate_esc_precision@0.100,gradient_boosting,0.7218984179850125
+2,rate_false_containment@0.100,gradient_boosting,0.018057181073399098
+2,rate_miss@0.100,mlp,0.7734349122225903
+2,rate_esc_precision@0.100,mlp,0.7277268942547876
+2,rate_false_containment@0.100,mlp,0.017722788831299113
+2,rate_miss@0.100,learned_monotonic_escalate,0.77393176548526
+2,rate_esc_precision@0.100,learned_monotonic_escalate,0.7152373022481265
+2,rate_false_containment@0.100,learned_monotonic_escalate,0.015716435378699215
+2,rate_miss@0.100,fused_risk [risk-ranked],0.7742630009937065
+2,rate_esc_precision@0.100,fused_risk [risk-ranked],0.7127393838467944
+2,rate_false_containment@0.100,fused_risk [risk-ranked],0.015549239257649223
+2,rate_miss@0.150,logistic_regression,0.7134812851937727
+2,rate_esc_precision@0.150,logistic_regression,0.6803551609322974
+2,rate_false_containment@0.150,logistic_regression,0.016050827620799197
+2,rate_miss@0.150,learned_monotonic_escalate,0.7144749917191123
+2,rate_esc_precision@0.150,learned_monotonic_escalate,0.6759156492785794
+2,rate_false_containment@0.150,learned_monotonic_escalate,0.015716435378699215
+2,rate_miss@0.150,fused_risk [risk-ranked],0.7133156674395496
+2,rate_esc_precision@0.150,fused_risk [risk-ranked],0.6792452830188679
+2,rate_false_containment@0.150,fused_risk [risk-ranked],0.015549239257649223
+2,rate_miss@0.200,logistic_regression,0.6536932759191786
+2,rate_esc_precision@0.200,logistic_regression,0.6604244694132334
+2,rate_false_containment@0.200,logistic_regression,0.016050827620799197
+2,rate_miss@0.200,decision_tree_depth3,0.6467373302418019
+2,rate_esc_precision@0.200,decision_tree_depth3,0.6957969205160216
+2,rate_false_containment@0.200,decision_tree_depth3,0.02324026082594884
+2,rate_miss@0.200,random_forest,0.6616429281218946
+2,rate_esc_precision@0.200,random_forest,0.6446109030378693
+2,rate_false_containment@0.200,random_forest,0.017722788831299113
+2,rate_miss@0.200,gradient_boosting,0.6558463067240808
+2,rate_esc_precision@0.200,gradient_boosting,0.6600083229296713
+2,rate_false_containment@0.200,gradient_boosting,0.018057181073399098
+2,rate_miss@0.200,mlp,0.653362040410732
+2,rate_esc_precision@0.200,mlp,0.66541822721598
+2,rate_false_containment@0.200,mlp,0.017722788831299113
+2,rate_miss@0.200,learned_monotonic_escalate,0.6543557469360716
+2,rate_esc_precision@0.200,learned_monotonic_escalate,0.6579275905118602
+2,rate_false_containment@0.200,learned_monotonic_escalate,0.015716435378699215
+2,rate_miss@0.200,fused_risk [risk-ranked],0.6548526001987413
+2,rate_esc_precision@0.200,fused_risk [risk-ranked],0.6562630045776113
+2,rate_false_containment@0.200,fused_risk [risk-ranked],0.015549239257649223
+2,rate_miss@0.300,logistic_regression,0.542563762835376
+2,rate_esc_precision@0.300,logistic_regression,0.6263522884882108
+2,rate_false_containment@0.300,logistic_regression,0.016050827620799197
+2,rate_miss@0.300,learned_monotonic_escalate,0.5453792646571712
+2,rate_esc_precision@0.300,learned_monotonic_escalate,0.6210818307905687
+2,rate_false_containment@0.300,learned_monotonic_escalate,0.015716435378699215
+2,rate_miss@0.300,fused_risk [risk-ranked],0.5405763497846969
+2,rate_esc_precision@0.300,fused_risk [risk-ranked],0.6288488210818308
+2,rate_false_containment@0.300,fused_risk [risk-ranked],0.015549239257649223
+2,rate_miss@0.000,our_fused_policy [uncertainty-gated],0.9340841338191455
+2,rate_esc_precision@0.000,our_fused_policy [uncertainty-gated],
+2,rate_false_containment@0.000,our_fused_policy [uncertainty-gated],0.03377361645209831
+2,rate_miss@0.025,our_fused_policy [uncertainty-gated],0.8910235177210997
+2,rate_esc_precision@0.025,our_fused_policy [uncertainty-gated],0.8666666666666667
+2,rate_false_containment@0.025,our_fused_policy [uncertainty-gated],0.03377361645209831
+2,rate_miss@0.050,our_fused_policy [uncertainty-gated],0.8504471679364027
+2,rate_esc_precision@0.050,our_fused_policy [uncertainty-gated],0.8416666666666667
+2,rate_false_containment@0.050,our_fused_policy [uncertainty-gated],0.03377361645209831
+2,rate_miss@0.075,our_fused_policy [uncertainty-gated],0.8123550844650547
+2,rate_esc_precision@0.075,our_fused_policy [uncertainty-gated],0.8157602663706992
+2,rate_false_containment@0.075,our_fused_policy [uncertainty-gated],0.03377361645209831
+2,rate_miss@0.100,our_fused_policy [uncertainty-gated],0.7823782709506459
+2,rate_esc_precision@0.100,our_fused_policy [uncertainty-gated],0.6794338051623647
+2,rate_false_containment@0.100,our_fused_policy [uncertainty-gated],0.017054004347099146
+2,rate_miss@0.150,our_fused_policy [uncertainty-gated],0.714309373964889
+2,rate_esc_precision@0.150,our_fused_policy [uncertainty-gated],0.7364039955604883
+2,rate_false_containment@0.150,our_fused_policy [uncertainty-gated],0.03377361645209831
+2,rate_miss@0.200,our_fused_policy [uncertainty-gated],0.6545213646902948
+2,rate_esc_precision@0.200,our_fused_policy [uncertainty-gated],0.7024552642530171
+2,rate_false_containment@0.200,our_fused_policy [uncertainty-gated],0.03377361645209831
+2,rate_miss@0.300,our_fused_policy [uncertainty-gated],0.5419012918184829
+2,rate_esc_precision@0.300,our_fused_policy [uncertainty-gated],0.6568654646324549
+2,rate_false_containment@0.300,our_fused_policy [uncertainty-gated],0.03377361645209831
+3,fair3way_cost,logistic_regression_3way,1.773858058074715
+3,fair3way_cost,decision_tree_depth3_3way,1.743988684582744
+3,fair3way_cost,random_forest_3way,2.4673433729927616
+3,fair3way_cost,gradient_boosting_3way,2.0692237290955986
+3,fair3way_cost,mlp_3way,1.772110824527831
+3,fair3way_cost,learned_monotonic_escalate_3way,1.7802645810799567
+3,fair3way_cost,our_fused_policy_default_3term,3.8520675596971463
+3,fair3way_cost,our_fused_policy_tuned_3term,1.8425825775854896
+3,fair3way_cost,trivial_allow_all,5.023712455279141
+3,fair3way_cost,trivial_contain_all,1.4928862634162576
+3,fair3way_cost,trivial_escalate_all,1.0
+3,roc_auc,logistic_regression,0.6959114871820831
+3,pr_auc,logistic_regression,0.675927336022124
+3,roc_auc,decision_tree_depth3,0.6769874227424051
+3,pr_auc,decision_tree_depth3,0.6371044807114236
+3,roc_auc,random_forest,0.6755349514380833
+3,pr_auc,random_forest,0.6506787853984543
+3,roc_auc,gradient_boosting,0.6781832848294747
+3,pr_auc,gradient_boosting,0.6680907037768704
+3,roc_auc,mlp,0.691523336651965
+3,pr_auc,mlp,0.6720645381216321
+3,roc_auc,learned_monotonic_escalate,0.6942448841116002
+3,pr_auc,learned_monotonic_escalate,0.6725957931237108
+3,roc_auc,fused_risk,0.700312666161183
+3,pr_auc,fused_risk,0.6813565515812983
+3,rate_miss@0.000,logistic_regression,0.9181848294137132
+3,rate_esc_precision@0.000,logistic_regression,
+3,rate_false_containment@0.000,logistic_regression,0.017722788831299113
+3,rate_miss@0.000,learned_monotonic_escalate,0.9163630341172574
+3,rate_esc_precision@0.000,learned_monotonic_escalate,
+3,rate_false_containment@0.000,learned_monotonic_escalate,0.015883631499749206
+3,rate_miss@0.000,fused_risk [risk-ranked],0.9160317986088109
+3,rate_esc_precision@0.000,fused_risk [risk-ranked],
+3,rate_false_containment@0.000,fused_risk [risk-ranked],0.015549239257649223
+3,rate_miss@0.025,logistic_regression,0.8786021861543557
+3,rate_esc_precision@0.025,logistic_regression,0.7966666666666666
+3,rate_false_containment@0.025,logistic_regression,0.017722788831299113
+3,rate_miss@0.025,learned_monotonic_escalate,0.8784365684001325
+3,rate_esc_precision@0.025,learned_monotonic_escalate,0.7633333333333333
+3,rate_false_containment@0.025,learned_monotonic_escalate,0.015883631499749206
+3,rate_miss@0.025,fused_risk [risk-ranked],0.8777740973832395
+3,rate_esc_precision@0.025,fused_risk [risk-ranked],0.77
+3,rate_false_containment@0.025,fused_risk [risk-ranked],0.015549239257649223
+3,rate_miss@0.050,logistic_regression,0.8429943689963564
+3,rate_esc_precision@0.050,logistic_regression,0.7566666666666667
+3,rate_false_containment@0.050,logistic_regression,0.017722788831299113
+3,rate_miss@0.050,decision_tree_depth3,0.8426631334879099
+3,rate_esc_precision@0.050,decision_tree_depth3,0.8116666666666666
+3,rate_false_containment@0.050,decision_tree_depth3,0.022905868583848854
+3,rate_miss@0.050,random_forest,0.848625372639947
+3,rate_esc_precision@0.050,random_forest,0.785
+3,rate_false_containment@0.050,random_forest,0.02624979100484869
+3,rate_miss@0.050,gradient_boosting,0.8431599867505797
+3,rate_esc_precision@0.050,gradient_boosting,0.7383333333333333
+3,rate_false_containment@0.050,gradient_boosting,0.016050827620799197
+3,rate_miss@0.050,mlp,0.8438224577674727
+3,rate_esc_precision@0.050,mlp,0.7616666666666667
+3,rate_false_containment@0.050,mlp,0.019060357799699047
+3,rate_miss@0.050,learned_monotonic_escalate,0.8433256045048029
+3,rate_esc_precision@0.050,learned_monotonic_escalate,0.735
+3,rate_false_containment@0.050,learned_monotonic_escalate,0.015883631499749206
+3,rate_miss@0.050,fused_risk [risk-ranked],0.8426631334879099
+3,rate_esc_precision@0.050,fused_risk [risk-ranked],0.7383333333333333
+3,rate_false_containment@0.050,fused_risk [risk-ranked],0.015549239257649223
+3,rate_miss@0.075,logistic_regression,0.8067240808214641
+3,rate_esc_precision@0.075,logistic_regression,0.7469478357380688
+3,rate_false_containment@0.075,logistic_regression,0.017722788831299113
+3,rate_miss@0.075,learned_monotonic_escalate,0.8115269956939384
+3,rate_esc_precision@0.075,learned_monotonic_escalate,0.7025527192008879
+3,rate_false_containment@0.075,learned_monotonic_escalate,0.015883631499749206
+3,rate_miss@0.075,fused_risk [risk-ranked],0.8067240808214641
+3,rate_esc_precision@0.075,fused_risk [risk-ranked],0.732519422863485
+3,rate_false_containment@0.075,fused_risk [risk-ranked],0.015549239257649223
+3,rate_miss@0.100,logistic_regression,0.7754223252732693
+3,rate_esc_precision@0.100,logistic_regression,0.7177352206494588
+3,rate_false_containment@0.100,logistic_regression,0.017722788831299113
+3,rate_miss@0.100,decision_tree_depth3,0.7747598542563763
+3,rate_esc_precision@0.100,decision_tree_depth3,0.7468776019983348
+3,rate_false_containment@0.100,decision_tree_depth3,0.022905868583848854
+3,rate_miss@0.100,random_forest,0.776581649552832
+3,rate_esc_precision@0.100,random_forest,0.7543713572023314
+3,rate_false_containment@0.100,random_forest,0.02624979100484869
+3,rate_miss@0.100,gradient_boosting,0.7754223252732693
+3,rate_esc_precision@0.100,gradient_boosting,0.7094088259783514
+3,rate_false_containment@0.100,gradient_boosting,0.016050827620799197
+3,rate_miss@0.100,mlp,0.7750910897648228
+3,rate_esc_precision@0.100,mlp,0.7260616153205662
+3,rate_false_containment@0.100,mlp,0.019060357799699047
+3,rate_miss@0.100,learned_monotonic_escalate,0.7750910897648228
+3,rate_esc_precision@0.100,learned_monotonic_escalate,0.7102414654454621
+3,rate_false_containment@0.100,learned_monotonic_escalate,0.015883631499749206
+3,rate_miss@0.100,fused_risk [risk-ranked],0.7754223252732693
+3,rate_esc_precision@0.100,fused_risk [risk-ranked],0.7069109075770191
+3,rate_false_containment@0.100,fused_risk [risk-ranked],0.015549239257649223
+3,rate_miss@0.150,logistic_regression,0.7133156674395496
+3,rate_esc_precision@0.150,logistic_regression,0.6864594894561599
+3,rate_false_containment@0.150,logistic_regression,0.017722788831299113
+3,rate_miss@0.150,learned_monotonic_escalate,0.7169592580324611
+3,rate_esc_precision@0.150,learned_monotonic_escalate,0.6681465038845728
+3,rate_false_containment@0.150,learned_monotonic_escalate,0.015883631499749206
+3,rate_miss@0.150,fused_risk [risk-ranked],0.7129844319311031
+3,rate_esc_precision@0.150,fused_risk [risk-ranked],0.6803551609322974
+3,rate_false_containment@0.150,fused_risk [risk-ranked],0.015549239257649223
+3,rate_miss@0.200,logistic_regression,0.6556806889698575
+3,rate_esc_precision@0.200,logistic_regression,0.659592176446109
+3,rate_false_containment@0.200,logistic_regression,0.017722788831299113
+3,rate_miss@0.200,decision_tree_depth3,0.6568400132494203
+3,rate_esc_precision@0.200,decision_tree_depth3,0.6695796920516022
+3,rate_false_containment@0.200,decision_tree_depth3,0.022905868583848854
+3,rate_miss@0.200,random_forest,0.6606492215965551
+3,rate_esc_precision@0.200,random_forest,0.6683312526009155
+3,rate_false_containment@0.200,random_forest,0.02624979100484869
+3,rate_miss@0.200,gradient_boosting,0.6591586618085459
+3,rate_esc_precision@0.200,gradient_boosting,0.6466916354556804
+3,rate_false_containment@0.200,gradient_boosting,0.016050827620799197
+3,rate_miss@0.200,mlp,0.6551838357071879
+3,rate_esc_precision@0.200,mlp,0.6641697877652933
+3,rate_false_containment@0.200,mlp,0.019060357799699047
+3,rate_miss@0.200,learned_monotonic_escalate,0.6594898973169924
+3,rate_esc_precision@0.200,learned_monotonic_escalate,0.6454431960049938
+3,rate_false_containment@0.200,learned_monotonic_escalate,0.015883631499749206
+3,rate_miss@0.200,fused_risk [risk-ranked],0.6550182179529646
+3,rate_esc_precision@0.200,fused_risk [risk-ranked],0.6558468580940491
+3,rate_false_containment@0.200,fused_risk [risk-ranked],0.015549239257649223
+3,rate_miss@0.300,logistic_regression,0.5420669095727062
+3,rate_esc_precision@0.300,logistic_regression,0.6299583911234397
+3,rate_false_containment@0.300,logistic_regression,0.017722788831299113
+3,rate_miss@0.300,learned_monotonic_escalate,0.5455448824113945
+3,rate_esc_precision@0.300,learned_monotonic_escalate,0.6210818307905687
+3,rate_false_containment@0.300,learned_monotonic_escalate,0.015883631499749206
+3,rate_miss@0.300,fused_risk [risk-ranked],0.543226233852269
+3,rate_esc_precision@0.300,fused_risk [risk-ranked],0.6244105409153953
+3,rate_false_containment@0.300,fused_risk [risk-ranked],0.015549239257649223
+3,rate_miss@0.000,our_fused_policy [uncertainty-gated],0.923981450811527
+3,rate_esc_precision@0.000,our_fused_policy [uncertainty-gated],
+3,rate_false_containment@0.000,our_fused_policy [uncertainty-gated],0.02357465306804882
+3,rate_miss@0.025,our_fused_policy [uncertainty-gated],0.8810864524677046
+3,rate_esc_precision@0.025,our_fused_policy [uncertainty-gated],0.8633333333333333
+3,rate_false_containment@0.025,our_fused_policy [uncertainty-gated],0.02357465306804882
+3,rate_miss@0.050,our_fused_policy [uncertainty-gated],0.8423318979794634
+3,rate_esc_precision@0.050,our_fused_policy [uncertainty-gated],0.8216666666666667
+3,rate_false_containment@0.050,our_fused_policy [uncertainty-gated],0.02357465306804882
+3,rate_miss@0.075,our_fused_policy [uncertainty-gated],0.8072209340841339
+3,rate_esc_precision@0.075,our_fused_policy [uncertainty-gated],0.7824639289678136
+3,rate_false_containment@0.075,our_fused_policy [uncertainty-gated],0.02357465306804882
+3,rate_miss@0.100,our_fused_policy [uncertainty-gated],0.7754223252732693
+3,rate_esc_precision@0.100,our_fused_policy [uncertainty-gated],0.7468776019983348
+3,rate_false_containment@0.100,our_fused_policy [uncertainty-gated],0.02357465306804882
+3,rate_miss@0.150,our_fused_policy [uncertainty-gated],0.714971844981782
+3,rate_esc_precision@0.150,our_fused_policy [uncertainty-gated],0.7003329633740288
+3,rate_false_containment@0.150,our_fused_policy [uncertainty-gated],0.02357465306804882
+3,rate_miss@0.200,our_fused_policy [uncertainty-gated],0.6575024842663133
+3,rate_esc_precision@0.200,our_fused_policy [uncertainty-gated],0.6695796920516022
+3,rate_false_containment@0.200,our_fused_policy [uncertainty-gated],0.02357465306804882
+3,rate_miss@0.300,our_fused_policy [uncertainty-gated],0.5455448824113945
+3,rate_esc_precision@0.300,our_fused_policy [uncertainty-gated],0.6538141470180305
+3,rate_false_containment@0.300,our_fused_policy [uncertainty-gated],0.035612773783648216
+4,fair3way_cost,logistic_regression_3way,1.7757716948165403
+4,fair3way_cost,decision_tree_depth3_3way,1.5880688909227059
+4,fair3way_cost,random_forest_3way,2.6524669273650057
+4,fair3way_cost,gradient_boosting_3way,2.114568599717115
+4,fair3way_cost,mlp_3way,1.7711956069556536
+4,fair3way_cost,learned_monotonic_escalate_3way,1.7677843414593561
+4,fair3way_cost,our_fused_policy_default_3term,3.84016973125884
+4,fair3way_cost,our_fused_policy_tuned_3term,1.806556285880689
+4,fair3way_cost,trivial_allow_all,5.023712455279141
+4,fair3way_cost,trivial_contain_all,1.4928862634162576
+4,fair3way_cost,trivial_escalate_all,1.0
+4,roc_auc,logistic_regression,0.6926593177168796
+4,pr_auc,logistic_regression,0.6731691131922455
+4,roc_auc,decision_tree_depth3,0.678236700085769
+4,pr_auc,decision_tree_depth3,0.6404289089634766
+4,roc_auc,random_forest,0.6768787231112057
+4,pr_auc,random_forest,0.6520940719382973
+4,roc_auc,gradient_boosting,0.6881764513318344
+4,pr_auc,gradient_boosting,0.66567457302517
+4,roc_auc,mlp,0.6884943953301608
+4,pr_auc,mlp,0.6673874943378196
+4,roc_auc,learned_monotonic_escalate,0.6885475475253174
+4,pr_auc,learned_monotonic_escalate,0.6669153321567447
+4,roc_auc,fused_risk,0.6991858368547988
+4,pr_auc,fused_risk,0.6799762289551896
+4,rate_miss@0.000,logistic_regression,0.9195097714474991
+4,rate_esc_precision@0.000,logistic_regression,
+4,rate_false_containment@0.000,logistic_regression,0.019060357799699047
+4,rate_miss@0.000,learned_monotonic_escalate,0.9176879761510434
+4,rate_esc_precision@0.000,learned_monotonic_escalate,
+4,rate_false_containment@0.000,learned_monotonic_escalate,0.01722120046814914
+4,rate_miss@0.000,fused_risk [risk-ranked],0.9181848294137132
+4,rate_esc_precision@0.000,fused_risk [risk-ranked],
+4,rate_false_containment@0.000,fused_risk [risk-ranked],0.017722788831299113
+4,rate_miss@0.025,logistic_regression,0.8807552169592581
+4,rate_esc_precision@0.025,logistic_regression,0.78
+4,rate_false_containment@0.025,logistic_regression,0.019060357799699047
+4,rate_miss@0.025,learned_monotonic_escalate,0.8807552169592581
+4,rate_esc_precision@0.025,learned_monotonic_escalate,0.7433333333333333
+4,rate_false_containment@0.025,learned_monotonic_escalate,0.01722120046814914
+4,rate_miss@0.025,fused_risk [risk-ranked],0.8782709506459092
+4,rate_esc_precision@0.025,fused_risk [risk-ranked],0.8033333333333333
+4,rate_false_containment@0.025,fused_risk [risk-ranked],0.017722788831299113
+4,rate_miss@0.050,logistic_regression,0.8428287512421332
+4,rate_esc_precision@0.050,logistic_regression,0.7716666666666666
+4,rate_false_containment@0.050,logistic_regression,0.019060357799699047
+4,rate_miss@0.050,decision_tree_depth3,0.8391851606492216
+4,rate_esc_precision@0.050,decision_tree_depth3,0.7983333333333333
+4,rate_false_containment@0.050,decision_tree_depth3,0.018057181073399098
+4,rate_miss@0.050,random_forest,0.8474660483603842
+4,rate_esc_precision@0.050,random_forest,0.7983333333333333
+4,rate_false_containment@0.050,random_forest,0.02641698712589868
+4,rate_miss@0.050,gradient_boosting,0.8418350447167936
+4,rate_esc_precision@0.050,gradient_boosting,0.79
+4,rate_false_containment@0.050,gradient_boosting,0.019896338404949004
+4,rate_miss@0.050,mlp,0.8474660483603842
+4,rate_esc_precision@0.050,mlp,0.7516666666666667
+4,rate_false_containment@0.050,mlp,0.021735495736498914
+4,rate_miss@0.050,learned_monotonic_escalate,0.8429943689963564
+4,rate_esc_precision@0.050,learned_monotonic_escalate,0.7516666666666667
+4,rate_false_containment@0.050,learned_monotonic_escalate,0.01722120046814914
+4,rate_miss@0.050,fused_risk [risk-ranked],0.8413381914541239
+4,rate_esc_precision@0.050,fused_risk [risk-ranked],0.7733333333333333
+4,rate_false_containment@0.050,fused_risk [risk-ranked],0.017722788831299113
+4,rate_miss@0.075,logistic_regression,0.8078834051010269
+4,rate_esc_precision@0.075,logistic_regression,0.7480577136514983
+4,rate_false_containment@0.075,logistic_regression,0.019060357799699047
+4,rate_miss@0.075,learned_monotonic_escalate,0.8072209340841339
+4,rate_esc_precision@0.075,learned_monotonic_escalate,0.7402885682574917
+4,rate_false_containment@0.075,learned_monotonic_escalate,0.01722120046814914
+4,rate_miss@0.075,fused_risk [risk-ranked],0.8072209340841339
+4,rate_esc_precision@0.075,fused_risk [risk-ranked],0.7436182019977803
+4,rate_false_containment@0.075,fused_risk [risk-ranked],0.017722788831299113
+4,rate_miss@0.100,logistic_regression,0.7755879430274926
+4,rate_esc_precision@0.100,logistic_regression,0.723563696919234
+4,rate_false_containment@0.100,logistic_regression,0.019060357799699047
+4,rate_miss@0.100,decision_tree_depth3,0.7744286187479298
+4,rate_esc_precision@0.100,decision_tree_depth3,0.7243963363863447
+4,rate_false_containment@0.100,decision_tree_depth3,0.018057181073399098
+4,rate_miss@0.100,random_forest,0.7793971513746274
+4,rate_esc_precision@0.100,random_forest,0.7410491257285595
+4,rate_false_containment@0.100,random_forest,0.02641698712589868
+4,rate_miss@0.100,gradient_boosting,0.7762504140443856
+4,rate_esc_precision@0.100,gradient_boosting,0.7243963363863447
+4,rate_false_containment@0.100,gradient_boosting,0.019896338404949004
+4,rate_miss@0.100,mlp,0.7749254720105996
+4,rate_esc_precision@0.100,mlp,0.7402164862614488
+4,rate_false_containment@0.100,mlp,0.021735495736498914
+4,rate_miss@0.100,learned_monotonic_escalate,0.7755879430274926
+4,rate_esc_precision@0.100,learned_monotonic_escalate,0.7144046627810158
+4,rate_false_containment@0.100,learned_monotonic_escalate,0.01722120046814914
+4,rate_miss@0.100,fused_risk [risk-ranked],0.7750910897648228
+4,rate_esc_precision@0.100,fused_risk [risk-ranked],0.7194004995836802
+4,rate_false_containment@0.100,fused_risk [risk-ranked],0.017722788831299113
+4,rate_miss@0.150,logistic_regression,0.7148062272275588
+4,rate_esc_precision@0.150,logistic_regression,0.6859045504994451
+4,rate_false_containment@0.150,logistic_regression,0.019060357799699047
+4,rate_miss@0.150,learned_monotonic_escalate,0.7184498178204703
+4,rate_esc_precision@0.150,learned_monotonic_escalate,0.667591564927858
+4,rate_false_containment@0.150,learned_monotonic_escalate,0.01722120046814914
+4,rate_miss@0.150,fused_risk [risk-ranked],0.7141437562106658
+4,rate_esc_precision@0.150,fused_risk [risk-ranked],0.683684794672586
+4,rate_false_containment@0.150,fused_risk [risk-ranked],0.017722788831299113
+4,rate_miss@0.200,logistic_regression,0.6578337197747599
+4,rate_esc_precision@0.200,logistic_regression,0.657511444028298
+4,rate_false_containment@0.200,logistic_regression,0.019060357799699047
+4,rate_miss@0.200,decision_tree_depth3,0.6498840675720438
+4,rate_esc_precision@0.200,decision_tree_depth3,0.6749895963379109
+4,rate_false_containment@0.200,decision_tree_depth3,0.018057181073399098
+4,rate_miss@0.200,random_forest,0.6613116926134481
+4,rate_esc_precision@0.200,random_forest,0.6670828131502289
+4,rate_false_containment@0.200,random_forest,0.02641698712589868
+4,rate_miss@0.200,gradient_boosting,0.6616429281218946
+4,rate_esc_precision@0.200,gradient_boosting,0.6500208073241781
+4,rate_false_containment@0.200,gradient_boosting,0.019896338404949004
+4,rate_miss@0.200,mlp,0.6575024842663133
+4,rate_esc_precision@0.200,mlp,0.6650020807324178
+4,rate_false_containment@0.200,mlp,0.021735495736498914
+4,rate_miss@0.200,learned_monotonic_escalate,0.6646240476979132
+4,rate_esc_precision@0.200,learned_monotonic_escalate,0.6358718268830629
+4,rate_false_containment@0.200,learned_monotonic_escalate,0.01722120046814914
+4,rate_miss@0.200,fused_risk [risk-ranked],0.6573368665120901
+4,rate_esc_precision@0.200,fused_risk [risk-ranked],0.6554307116104869
+4,rate_false_containment@0.200,fused_risk [risk-ranked],0.017722788831299113
+4,rate_miss@0.300,logistic_regression,0.5420669095727062
+4,rate_esc_precision@0.300,logistic_regression,0.6321775312066574
+4,rate_false_containment@0.300,logistic_regression,0.019060357799699047
+4,rate_miss@0.300,learned_monotonic_escalate,0.5548194766478967
+4,rate_esc_precision@0.300,learned_monotonic_escalate,0.6077669902912621
+4,rate_false_containment@0.300,learned_monotonic_escalate,0.01722120046814914
+4,rate_miss@0.300,fused_risk [risk-ranked],0.5395826432593575
+4,rate_esc_precision@0.300,fused_risk [risk-ranked],0.6341192787794729
+4,rate_false_containment@0.300,fused_risk [risk-ranked],0.017722788831299113
+4,rate_miss@0.000,our_fused_policy [uncertainty-gated],0.9315998675057966
+4,rate_esc_precision@0.000,our_fused_policy [uncertainty-gated],
+4,rate_false_containment@0.000,our_fused_policy [uncertainty-gated],0.03126567463634844
+4,rate_miss@0.025,our_fused_policy [uncertainty-gated],0.8878767803908579
+4,rate_esc_precision@0.025,our_fused_policy [uncertainty-gated],0.88
+4,rate_false_containment@0.025,our_fused_policy [uncertainty-gated],0.03126567463634844
+4,rate_miss@0.050,our_fused_policy [uncertainty-gated],0.8496190791652866
+4,rate_esc_precision@0.050,our_fused_policy [uncertainty-gated],0.825
+4,rate_false_containment@0.050,our_fused_policy [uncertainty-gated],0.03126567463634844
+4,rate_miss@0.075,our_fused_policy [uncertainty-gated],0.8130175554819477
+4,rate_esc_precision@0.075,our_fused_policy [uncertainty-gated],0.7946725860155383
+4,rate_false_containment@0.075,our_fused_policy [uncertainty-gated],0.03126567463634844
+4,rate_miss@0.100,our_fused_policy [uncertainty-gated],0.7782378270950646
+4,rate_esc_precision@0.100,our_fused_policy [uncertainty-gated],0.7710241465445462
+4,rate_false_containment@0.100,our_fused_policy [uncertainty-gated],0.03126567463634844
+4,rate_miss@0.150,our_fused_policy [uncertainty-gated],0.7154686982444518
+4,rate_esc_precision@0.150,our_fused_policy [uncertainty-gated],0.7241953385127636
+4,rate_false_containment@0.150,our_fused_policy [uncertainty-gated],0.03126567463634844
+4,rate_miss@0.200,our_fused_policy [uncertainty-gated],0.6570056310036436
+4,rate_esc_precision@0.200,our_fused_policy [uncertainty-gated],0.6899708697461506
+4,rate_false_containment@0.200,our_fused_policy [uncertainty-gated],0.03126567463634844
+4,rate_miss@0.300,our_fused_policy [uncertainty-gated],0.5508446505465386
+4,rate_esc_precision@0.300,our_fused_policy [uncertainty-gated],0.6632454923717059
+4,rate_false_containment@0.300,our_fused_policy [uncertainty-gated],0.04664771777294767

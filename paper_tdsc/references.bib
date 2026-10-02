@@ -1,0 +1,294 @@
+% References for the TDSC paper. Bibliographic details checked against
+% Crossref, the publishers' pages, arXiv and the cited repositories.
+
+% -- standards, specifications and white papers ------------------------------------
+@techreport{rose2020zerotrust,
+  author      = {Rose, Scott and Borchert, Oliver and Mitchell, Stu and Connelly, Sean},
+  title       = {Zero Trust Architecture},
+  institution = {National Institute of Standards and Technology},
+  type        = {NIST Special Publication},
+  number      = {800-207},
+  year        = {2020},
+  doi         = {10.6028/NIST.SP.800-207}
+}
+@techreport{tcg2019tpm,
+  author      = {{Trusted Computing Group}},
+  title       = {Trusted Platform Module Library Specification, Family ``2.0'', Level 00, Revision 01.59},
+  institution = {Trusted Computing Group},
+  year        = {2019}
+}
+@techreport{tcg2020ptp,
+  author      = {{Trusted Computing Group}},
+  title       = {{TCG} {PC} Client Platform {TPM} Profile Specification for {TPM} 2.0, Version 1.05, Revision 14},
+  institution = {Trusted Computing Group},
+  year        = {2020}
+}
+@misc{rfc9334,
+  author       = {Birkholz, Henk and Thaler, Dave and Richardson, Michael and Smith, Ned and Pan, Wei},
+  title        = {Remote {ATtestation} {procedureS} ({RATS}) Architecture},
+  howpublished = {RFC 9334, IETF},
+  year         = {2023},
+  doi          = {10.17487/RFC9334}
+}
+@techreport{amd2020sevsnp,
+  author      = {{AMD}},
+  title       = {{AMD SEV-SNP}: Strengthening {VM} Isolation with Integrity Protection and More},
+  institution = {Advanced Micro Devices, Inc.},
+  type        = {White paper},
+  year        = {2020}
+}
+@techreport{intel2022tdx,
+  author      = {{Intel Corporation}},
+  title       = {Intel Trust Domain Extensions ({Intel TDX})},
+  institution = {Intel Corporation},
+  type        = {White paper},
+  year        = {2022}
+}
+
+% -- attestation, TPMs and confidential computing ------------------------------------
+@misc{systemd2024pcrphase,
+  author       = {{systemd project}},
+  title        = {systemd-pcrphase.service(8): Measure Boot Phase into {TPM2} {PCR} 11, Machine {ID} and File System Identity into {PCR} 15},
+  howpublished = {systemd 255 manual, \url{https://www.freedesktop.org/software/systemd/man/latest/systemd-pcrphase.service.html}},
+  note         = {Accessed Oct. 2026}
+}
+@inproceedings{berger2006vtpm,
+  author    = {Berger, Stefan and C{\'a}ceres, Ram{\'o}n and Goldman, Kenneth A. and Perez, Ronald and Sailer, Reiner and van Doorn, Leendert},
+  title     = {{vTPM}: Virtualizing the Trusted Platform Module},
+  booktitle = {Proceedings of the 15th USENIX Security Symposium},
+  year      = {2006}
+}
+@inproceedings{parno2008bootstrapping,
+  author    = {Parno, Bryan},
+  title     = {Bootstrapping Trust in a ``Trusted'' Platform},
+  booktitle = {Proceedings of the 3rd USENIX Workshop on Hot Topics in Security (HotSec)},
+  year      = {2008}
+}
+@inproceedings{sailer2004ima,
+  author    = {Sailer, Reiner and Zhang, Xiaolan and Jaeger, Trent and van Doorn, Leendert},
+  title     = {Design and Implementation of a {TCG}-based Integrity Measurement Architecture},
+  booktitle = {Proceedings of the 13th USENIX Security Symposium},
+  year      = {2004}
+}
+@inproceedings{schear2016keylime,
+  author    = {Schear, Nabil and Cable, II, Patrick T. and Moyer, Thomas M. and Richard, Bryan and Rudd, Robert},
+  title     = {Bootstrapping and Maintaining Trust in the Cloud},
+  booktitle = {Proceedings of the 32nd Annual Computer Security Applications Conference (ACSAC)},
+  pages     = {65--77},
+  year      = {2016},
+  doi       = {10.1145/2991079.2991104}
+}
+@inproceedings{mosayyebzadeh2019bolted,
+  author    = {Mosayyebzadeh, Amin and Mohan, Apoorve and Tikale, Sahil and Abdi, Mania and Schear, Nabil and Hudson, Trammell and Munson, Charles and Rudolph, Larry and Cooperman, Gene and Desnoyers, Peter and Krieger, Orran},
+  title     = {Supporting Security Sensitive Tenants in a Bare-Metal Cloud},
+  booktitle = {Proceedings of the 2019 USENIX Annual Technical Conference (USENIX ATC)},
+  year      = {2019}
+}
+@inproceedings{narayanan2023evtpm,
+  author    = {Narayanan, Vikram and Carvalho, Claudio and Ruocco, Angelo and Almasi, Gheorghe and Bottomley, James and Ye, Mengmei and Feldman-Fitzthum, Tobin and Buono, Daniele and Franke, Hubertus and Burtsev, Anton},
+  title     = {Remote Attestation of Confidential {VMs} Using Ephemeral {vTPMs}},
+  booktitle = {Proceedings of the 39th Annual Computer Security Applications Conference (ACSAC)},
+  pages     = {732--743},
+  year      = {2023},
+  doi       = {10.1145/3627106.3627112}
+}
+@misc{johnson2023parma,
+  author       = {Johnson, Matthew A. and Volos, Stavros and Gordon, Ken and Allen, Sean T. and Wintersteiger, Christoph M. and Clebsch, Sylvan and Starks, John and Costa, Manuel},
+  title        = {Parma: Confidential Containers via Attested Execution Policies},
+  howpublished = {arXiv:2302.03976},
+  year         = {2023}
+}
+@misc{azure2024skr,
+  author       = {{Microsoft}},
+  title        = {Secure Key Release with {Azure Key Vault} and {Azure} Confidential Computing},
+  howpublished = {\url{https://learn.microsoft.com/azure/confidential-computing/concept-skr-attestation}},
+  note         = {Accessed Oct. 2026}
+}
+@misc{coco2024trustee,
+  author       = {{Confidential Containers Project}},
+  title        = {Trustee: Attestation and Secret Delivery Components},
+  howpublished = {\url{https://github.com/confidential-containers/trustee}},
+  note         = {Accessed Oct. 2026}
+}
+@misc{coconut2024svsm,
+  author       = {{COCONUT-SVSM Project}},
+  title        = {{COCONUT-SVSM}: A Secure {VM} Service Module},
+  howpublished = {\url{https://github.com/coconut-svsm/svsm}},
+  note         = {Accessed Oct. 2026}
+}
+@inproceedings{kandala2011radac,
+  author    = {Kandala, Savith and Sandhu, Ravi and Bhamidipati, Venkata},
+  title     = {An Attribute Based Framework for Risk-Adaptive Access Control Models},
+  booktitle = {Proceedings of the Sixth International Conference on Availability, Reliability and Security (ARES)},
+  pages     = {236--241},
+  year      = {2011},
+  doi       = {10.1109/ARES.2011.41}
+}
+
+% -- ransomware detection and datasets ---------------------------------------------
+@article{hirano2025ransmap,
+  author  = {Hirano, Manabu and Kobayashi, Ryotaro},
+  title   = {{RanSMAP}: Open Dataset of Ransomware Storage and Memory Access Patterns for Creating Deep Learning Based Ransomware Detectors},
+  journal = {Computers \& Security},
+  volume  = {150},
+  pages   = {104202},
+  year    = {2025},
+  doi     = {10.1016/j.cose.2024.104202}
+}
+@misc{mathur2020ransomware,
+  author       = {Mathur, Mudit},
+  title        = {Ransomware (Malware) Detection Using Machine Learning},
+  howpublished = {GitHub repository, \url{https://github.com/muditmathur2020/RansomwareDetection}},
+  year         = {2020},
+  note         = {Accessed Oct. 2026}
+}
+@misc{kabuye2026ransknow,
+  author       = {Kabuye, Henry},
+  title        = {{RansKnow}: Ransomware Knowledge Dataset, Version 5},
+  howpublished = {GitHub repository, \url{https://github.com/Henrinnes/RansKnow}},
+  year         = {2026},
+  note         = {1{,}034 transcribed videos from 92 channels; also on Kaggle}
+}
+@article{oz2022survey,
+  author    = {Oz, Harun and Aris, Ahmet and Levi, Albert and Uluagac, A. Selcuk},
+  title     = {A Survey on Ransomware: Evolution, Taxonomy, and Defense Solutions},
+  journal   = {ACM Computing Surveys},
+  volume    = {54},
+  number    = {11s},
+  articleno = {238},
+  year      = {2022},
+  doi       = {10.1145/3514229}
+}
+@inproceedings{kharraz2016unveil,
+  author    = {Kharraz, Amin and Arshad, Sajjad and Mulliner, Collin and Robertson, William and Kirda, Engin},
+  title     = {{UNVEIL}: A Large-Scale, Automated Approach to Detecting Ransomware},
+  booktitle = {Proceedings of the 25th USENIX Security Symposium},
+  year      = {2016}
+}
+@inproceedings{continella2016shieldfs,
+  author    = {Continella, Andrea and Guagnelli, Alessandro and Zingaro, Giovanni and De Pasquale, Giulio and Barenghi, Alessandro and Zanero, Stefano and Maggi, Federico},
+  title     = {{ShieldFS}: A Self-healing, Ransomware-aware Filesystem},
+  booktitle = {Proceedings of the 32nd Annual Computer Security Applications Conference (ACSAC)},
+  pages     = {336--347},
+  year      = {2016},
+  doi       = {10.1145/2991079.2991110}
+}
+@inproceedings{scaife2016cryptolock,
+  author    = {Scaife, Nolen and Carter, Henry and Traynor, Patrick and Butler, Kevin R. B.},
+  title     = {{CryptoLock} (and Drop It): Stopping Ransomware Attacks on User Data},
+  booktitle = {Proceedings of the 36th IEEE International Conference on Distributed Computing Systems (ICDCS)},
+  pages     = {303--312},
+  year      = {2016},
+  doi       = {10.1109/ICDCS.2016.46}
+}
+@inproceedings{kharraz2017redemption,
+  author    = {Kharraz, Amin and Kirda, Engin},
+  title     = {Redemption: Real-Time Protection Against Ransomware at End-Hosts},
+  booktitle = {Research in Attacks, Intrusions, and Defenses (RAID)},
+  series    = {LNCS},
+  volume    = {10453},
+  pages     = {98--119},
+  publisher = {Springer},
+  year      = {2017},
+  doi       = {10.1007/978-3-319-66332-6_5}
+}
+@inproceedings{mehnaz2018rwguard,
+  author    = {Mehnaz, Shagufta and Mudgerikar, Anand and Bertino, Elisa},
+  title     = {{RWGuard}: A Real-Time Detection System Against Cryptographic Ransomware},
+  booktitle = {Research in Attacks, Intrusions, and Defenses (RAID)},
+  series    = {LNCS},
+  volume    = {11050},
+  pages     = {114--136},
+  publisher = {Springer},
+  year      = {2018},
+  doi       = {10.1007/978-3-030-00470-5_6}
+}
+
+% -- the authors' prior and concurrent work -----------------------------------------
+@article{kabuye2025access,
+  author  = {Kabuye, Henry and Issac, Biju and Yumlembam, Rahul and Neera, Jeyamohan},
+  title   = {Explainable and Uncertainty Aware {AI}-Based Ransomware Detection},
+  journal = {IEEE Access},
+  volume  = {13},
+  pages   = {106573--106589},
+  year    = {2025},
+  doi     = {10.1109/ACCESS.2025.3581424}
+}
+@article{kabuye2026sabre,
+  author  = {Kabuye, Henry and Issac, Biju and Neera, Jeyamohan},
+  title   = {Agentic {SABRE}: An Uncertainty-Aware Neuro-Symbolic Multi-Agent Framework for Adaptive Ransomware Detection},
+  journal = {Expert Systems with Applications},
+  volume  = {332},
+  pages   = {133558},
+  year    = {2027},
+  doi     = {10.1016/j.eswa.2026.133558}
+}
+}
+
+% -- machine learning, drift and evasion ---------------------------------------------
+@inproceedings{gal2016dropout,
+  author    = {Gal, Yarin and Ghahramani, Zoubin},
+  title     = {Dropout as a {B}ayesian Approximation: Representing Model Uncertainty in Deep Learning},
+  booktitle = {Proceedings of the 33rd International Conference on Machine Learning (ICML)},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {48},
+  pages     = {1050--1059},
+  year      = {2016}
+}
+@book{vovk2005conformal,
+  author    = {Vovk, Vladimir and Gammerman, Alexander and Shafer, Glenn},
+  title     = {Algorithmic Learning in a Random World},
+  publisher = {Springer},
+  year      = {2005}
+}
+@inproceedings{jordaney2017transcend,
+  author    = {Jordaney, Roberto and Sharad, Kumar and Dash, Santanu K. and Wang, Zhi and Papini, Davide and Nouretdinov, Ilia and Cavallaro, Lorenzo},
+  title     = {Transcend: Detecting Concept Drift in Malware Classification Models},
+  booktitle = {Proceedings of the 26th USENIX Security Symposium},
+  year      = {2017}
+}
+@inproceedings{barbero2022transcending,
+  author    = {Barbero, Federico and Pendlebury, Feargus and Pierazzi, Fabio and Cavallaro, Lorenzo},
+  title     = {Transcending {TRANSCEND}: Revisiting Malware Classification in the Presence of Concept Drift},
+  booktitle = {Proceedings of the IEEE Symposium on Security and Privacy (S\&P)},
+  pages     = {805--823},
+  year      = {2022},
+  doi       = {10.1109/SP46214.2022.9833659}
+}
+@inproceedings{pierazzi2020problemspace,
+  author    = {Pierazzi, Fabio and Pendlebury, Feargus and Cortellazzi, Jacopo and Cavallaro, Lorenzo},
+  title     = {Intriguing Properties of Adversarial {ML} Attacks in the Problem Space},
+  booktitle = {Proceedings of the IEEE Symposium on Security and Privacy (S\&P)},
+  pages     = {1332--1349},
+  year      = {2020},
+  doi       = {10.1109/SP40000.2020.00073}
+}
+@inproceedings{madry2018towards,
+  author    = {Madry, Aleksander and Makelov, Aleksandar and Schmidt, Ludwig and Tsipras, Dimitris and Vladu, Adrian},
+  title     = {Towards Deep Learning Models Resistant to Adversarial Attacks},
+  booktitle = {Proceedings of the 6th International Conference on Learning Representations (ICLR)},
+  year      = {2018}
+}
+@inproceedings{athalye2018obfuscated,
+  author    = {Athalye, Anish and Carlini, Nicholas and Wagner, David},
+  title     = {Obfuscated Gradients Give a False Sense of Security: Circumventing Defenses to Adversarial Examples},
+  booktitle = {Proceedings of the 35th International Conference on Machine Learning (ICML)},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {80},
+  pages     = {274--283},
+  year      = {2018}
+}
+@inproceedings{arp2022dos,
+  author    = {Arp, Daniel and Quiring, Erwin and Pendlebury, Feargus and Warnecke, Alexander and Pierazzi, Fabio and Wressnegger, Christian and Cavallaro, Lorenzo and Rieck, Konrad},
+  title     = {Dos and Don'ts of Machine Learning in Computer Security},
+  booktitle = {Proceedings of the 31st USENIX Security Symposium},
+  year      = {2022}
+}
+@inproceedings{reimers2019sbert,
+  author    = {Reimers, Nils and Gurevych, Iryna},
+  title     = {Sentence-{BERT}: Sentence Embeddings using {Siamese} {BERT}-Networks},
+  booktitle = {Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP)},
+  pages     = {3980--3990},
+  year      = {2019},
+  doi       = {10.18653/v1/D19-1410}
+}

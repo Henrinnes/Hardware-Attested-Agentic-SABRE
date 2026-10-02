@@ -1,0 +1,43 @@
+% Message sequence of enrolment, per-session attestation-gated release and
+% containment (Algorithms 1-3). Included by main.tex.
+\begin{tikzpicture}[
+  font=\scriptsize, >=latex,
+  actor/.style={draw, rounded corners=2pt, fill=#1, minimum width=1.95cm, minimum height=0.55cm, align=center},
+  msg/.style={->, thick},
+  note/.style={font=\scriptsize, align=left, inner sep=1.5pt},
+  phase/.style={font=\scriptsize\bfseries, fill=gray!14, inner sep=1.5pt, anchor=west},
+]
+\def\G{1.0} \def\V{4.75} \def\D{7.75} \def\bottom{-10.35}
+\node[actor=green!12] at (\G,0) {Guest\\(attester + vTPM)};
+\node[actor=blue!10]  at (\V,0) {Verifier /\\key broker};
+\node[actor=red!10]   at (\D,0) {Detector\\(Agentic SABRE)};
+\foreach \x in {\G,\V,\D} \draw[gray, dashed] (\x,-0.3) -- (\x,\bottom);
+
+% Enrolment (Algorithm 1)
+\node[phase] at (0,-0.65) {Enrolment (Alg.~\ref{alg:enrol})};
+\draw[msg] (\G,-1.15) -- node[above]{$\mathit{pk}_{\mathrm{EK}},\ \mathit{pub}_{\mathrm{AK}}$} (\V,-1.15);
+\node[note, anchor=west] at (\V+0.05,-1.15) {AK restricted, sign,\\fixedTPM, fixedParent?};
+\draw[msg] (\V,-1.75) -- node[above]{$\mathsf{MakeCred}(\mathit{pk}_{\mathrm{EK}},\mathsf{name}_{\mathrm{AK}},\chi)$} (\G,-1.75);
+\draw[msg] (\G,-2.35) -- node[above]{$\chi' \gets \mathsf{ActivateCred}(\cdot)$} (\V,-2.35);
+\node[note, anchor=west] at (\V+0.05,-2.35) {enrol iff $\chi'=\chi$};
+
+% Per-session release (Algorithm 2)
+\node[phase] at (0,-2.95) {Per session (Alg.~\ref{alg:session})};
+\draw[msg] (\V,-3.5) -- node[above]{$n \xleftarrow{\$} \{0,1\}^{128}$} (\G,-3.5);
+\node[note, anchor=west] at (\G+0.05,-3.78) {$\mathsf{Quote}_{\mathrm{AK}}(S,n)$};
+\draw[msg] (\G,-4.25) -- node[above, xshift=4mm]{$(\alpha,s,v_S)$} (\V,-4.25);
+\node[note, anchor=north west] at (\V+0.05,-4.15) {$a \gets \mathsf{CheckQuote}(\alpha,s,v_S,n)$\\$\phantom{a \gets{}}\wedge\ v_S=B_S$};
+\draw[msg] (\D,-5.35) -- node[above]{$(p,\sigma,\Gamma)$} (\V,-5.35);
+\node[note, anchor=west] at (\V+0.05,-5.8) {$A \gets \pi_\Theta(p,\sigma,a,\Gamma)$};
+\draw[msg] (\V,-6.4) -- node[above, align=center]{if $\textsc{Allow}\in A$:\\$\mathsf{MakeCred}(\mathit{pk}_{\mathrm{EK}},\mathsf{name}_{\mathrm{AK}},k)$} (\G,-6.4);
+\node[note, anchor=north west] at (\G+0.05,-6.5) {$k \gets \mathsf{ActivateCred}(\cdot)$\\[1pt]local: $k' \gets \mathsf{Unseal}$ under\\$\mathsf{PolicyPCR}(S,B_S)$};
+
+% Containment (Algorithm 3)
+\node[phase] at (0,-7.75) {Containment (Alg.~\ref{alg:contain})};
+\draw[msg] (\V,-8.25) -- node[above]{$\textsc{Quarantine}\in A$: contain$(r)$} (\G,-8.25);
+\node[note, anchor=west] at (\V+0.05,-8.25) {$\mathcal K\gets\mathcal K\cup\{\mathit{pk}_{\mathrm{EK}}\}$};
+\node[note, anchor=north west] at (\G+0.05,-8.33) {$\mathsf{Extend}(15,H(r))$};
+\draw[msg, red!70!black] (\V,-9.1) -- node[above]{$n'$} (\G,-9.1);
+\draw[msg, red!70!black] (\G,-9.6) -- node[above, xshift=4mm]{$(\alpha',s',v'_S)$, $v'_{15}\neq B_{15}$} (\V,-9.6);
+\node[note, anchor=west, red!70!black] at (\V+0.05,-9.6) {$a=0 \Rightarrow \textsc{DenyKey}$ (Prop.~\ref{prop:dominance});\\after reboot: $\mathit{pk}_{\mathrm{EK}}\in\mathcal K$};
+\end{tikzpicture}
