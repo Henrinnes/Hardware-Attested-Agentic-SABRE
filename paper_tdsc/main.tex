@@ -20,6 +20,15 @@
 \algrenewcommand\algorithmicrequire{\textbf{Input:}}
 \algrenewcommand\algorithmicensure{\textbf{Output:}}
 
+% Compiles both from this folder and from the repository root (e.g. Overleaf
+% with paper_tdsc/main.tex as the main document): look up inputs, figures and
+% the bibliography in either place.
+\IfFileExists{references.bib}{\def\bibfile{references}}{\def\bibfile{paper_tdsc/references}}
+\makeatletter
+\def\input@path{{./}{paper_tdsc/}}
+\makeatother
+\graphicspath{{./}{paper_tdsc/}}
+
 % All results are macros generated from ../results by make_numbers.py.
 \input{numbers}
 
@@ -551,7 +560,7 @@ Hardware attestation and behavioural detection answer different questions and fa
 All code, the corrected extraction and scoring, experiment scripts and result files are available at \url{https://github.com/Henrinnes/Hardware-Attested-Agentic-SABRE} and \url{https://github.com/Henrinnes/Agentic_SABRE}. RanSMAP, RDset and RansKnow are public.
 
 \bibliographystyle{IEEEtran}
-\bibliography{references}
+\bibliography{\bibfile}
 
 \begin{IEEEbiographynophoto}{Henry Kabuye}
 received the B.Sc. degree (Hons.) in cybersecurity and networks and the M.Sc. degree in cybersecurity from Teesside University, Middlesbrough, U.K., in July 2019 and July 2022, respectively. He is currently pursuing the Ph.D. degree in computer and information sciences with Northumbria University, Newcastle Upon Tyne, U.K. He was a Contact Center Adviser with the Citizens Advice Bureau, Gateshead, U.K. His research interests include cybersecurity using AI, applied machine learning, and deep learning.
