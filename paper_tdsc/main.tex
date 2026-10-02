@@ -1,0 +1,311 @@
+\documentclass[10pt,journal,compsoc]{IEEEtran}
+\usepackage[nocompress]{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{xcolor}
+
+% All results are macros generated from ../results by make_numbers.py.
+\input{numbers}
+
+\begin{document}
+
+\title{Attestation-Gated Key Release for Ransomware-Targeted Virtual Machines: Hardware Trust as a Hard Gate over a Fragile Detector}
+
+\author{Henry~Kabuye,
+        Biju~Issac,
+        and~Jeyamohan~Neera%
+\IEEEcompsocitemizethanks{\IEEEcompsocthanksitem H. Kabuye, B. Issac and J. Neera are with the Department of Computer and Information Sciences, Northumbria University, Newcastle upon Tyne, UK.\protect\\
+Corresponding author: B. Issac (e-mail: bissac@ieee.org).}}
+
+\markboth{IEEE Transactions on Dependable and Secure Computing}%
+{Kabuye \MakeLowercase{\textit{et al.}}: Attestation-Gated Key Release for Ransomware-Targeted Virtual Machines}
+
+\IEEEtitleabstractindextext{%
+\begin{abstract}
+Releasing a workload's keys to a virtual machine requires two judgements: whether the platform can be trusted, and whether the workload is behaving like ransomware. A tempting design blends both into one risk score. We argue, and test on real components, that hardware attestation must instead remain a hard gate over a learned detector. We present a Zero Trust key-release policy in which a failed TPM 2.0 attestation denies the key for every detector output, and in which a confident ransomware verdict is made irreversible by extending a non-resettable containment PCR. The design is implemented on swtpm and tpm2-tools with a restricted, EK-bound attestation key, and evaluated inside a KVM guest with a measured Secure Boot chain: the TPM itself withholds keys from a tampered boot (\nVmSbOffRelease{} release rate over \nVmTrials{} trials), from replayed or forged evidence, and from a guest after a ransomware verdict, until remediation. On the learned side, after correcting three data-pipeline defects that had inflated reported results, the fused three-agent detector reaches only \nAurocFused{} AUROC on unseen ransomware families, conformal coverage collapses from 95\% to \nCovNinetyFive{} under family shift, validation thresholds do not transfer, and a small feature-space perturbation evades it. At matched operating rates, rule-based and learned triage miss the same ransomware; uncertainty gating raises escalation precision but cannot recover what the detector does not see. The asymmetry is the finding: key release should rest on the side that does not degrade.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Remote attestation, TPM 2.0, ransomware detection, Zero Trust, key management, uncertainty quantification, distribution shift.
+\end{IEEEkeywords}}
+
+\maketitle
+\IEEEdisplaynontitleabstractindextext
+\IEEEpeerreviewmaketitle
+
+% ============================================================================
+\section{Introduction}
+\IEEEPARstart{R}{ansomware} that reaches a virtual machine typically needs one thing it does not yet have: the keys that protect the workload's data at rest or in transit. Deciding whether to release those keys is therefore a natural control point. Two kinds of evidence bear on it. Hardware attestation tells a verifier whether the platform booted the software it expects; behavioural detection tells it whether the workload is acting like ransomware. They fail independently. A platform with a tampered boot chain can host a quiet guest that no detector flags, and ordinary user-space ransomware runs happily on a platform that attests perfectly.
+
+A natural design blends the two signals into one continuous trust score, so that strong behavioural evidence can offset weaker platform evidence. This paper argues against that design and tests the argument on real components. Our position is that platform attestation should be a \emph{hard gate}: a failed attestation denies the key for every possible detector output, and the detector only decides what happens on platforms that attest. The detector's verdict can, in turn, be made binding on the platform: a confident ransomware verdict extends a non-resettable TPM register, after which the platform no longer attests and the TPM itself refuses to release keys until the machine is remediated.
+
+The case for this asymmetry rests on how the two sides behave under realistic conditions, which we measure rather than assume. On the hardware side, the guarantees come from the TPM and hold by construction once the attestation key and the verifier are correct. On the learned side, we find that a published multi-agent ransomware detector~\cite{kabuye2026sabre} degrades in every way that matters for key release: on unseen ransomware families it ranks windows only modestly well, its calibrated uncertainty does not compensate under shift, its thresholds do not transfer from validation to deployment, and a small perturbation evades it.
+
+Getting to those measurements required correcting the evaluation itself. We found and fixed three data-pipeline defects in the detector's inputs, each of which had inflated reported performance, and a scoring asymmetry in the comparison against learned baselines. We report these corrections in full because they are instructive beyond this system~\cite{arp2022dos}: two were label leaks through features that looked innocuous, and one was a column misalignment that silently replaced every disk and memory feature with a different quantity.
+
+\noindent Our contributions are:
+\begin{itemize}
+\item \textbf{A key-release policy with attestation as a hard gate} (\S\ref{sec:design}), stated as a deterministic rule with an attestation-dominance invariant, and a \emph{containment PCR} that turns a behavioural verdict into TPM-enforced revocation.
+\item \textbf{A real TPM 2.0 implementation and its evaluation} (\S\ref{sec:impl}, \S\ref{sec:eval-attestation}): a restricted, EK-bound attestation key, verification from signed evidence alone, and two TPM-enforced release paths inside a KVM guest whose vTPM records a measured Secure Boot chain. We also show that an unrestricted attestation key, as an earlier version of this backend used, admits forged quotes in every trial.
+\item \textbf{A corrected evaluation of the learned side} (\S\ref{sec:data}, \S\ref{sec:eval-detector}) on RanSMAP~\cite{hirano2025ransmap}, RDset~\cite{mathur2020ransomware} and RansKnow~\cite{kabuye2026ransknow}, including the three data defects and their measured effect.
+\item \textbf{A weight-free triage evaluation} (\S\ref{sec:eval-triage}): threshold-free detection quality, the failure of validation thresholds to transfer under family shift, and triage at matched operating rates, which separates the quality of the detector from the quality of the triage rule.
+\end{itemize}
+
+% ============================================================================
+\section{Background and Related Work}
+\label{sec:related}
+
+\textbf{Attestation-gated secret release.} Releasing secrets only to attested platforms is established practice. Keylime bootstraps and maintains TPM-based trust in cloud nodes~\cite{schear2016keylime} and underpins key provisioning for bare-metal tenants~\cite{mosayyebzadeh2019bolted}; Azure's Secure Key Release releases keys only against attestation tokens~\cite{azure2024skr}; Confidential Containers' Trustee provides attestation and key-broker services~\cite{coco2024trustee}; Parma gates container secrets on an attested execution policy~\cite{johnson2023parma}. The IETF RATS architecture names the roles these systems share~\cite{rfc9334}. All gate release on platform state established at attestation time. We ask a complementary question: how runtime behavioural evidence should enter that decision, and show that it should be subordinate to, not blended with, the hardware decision.
+
+\textbf{TPMs, measured boot and vTPMs.} TPM 2.0 provides measurement, quoting and sealing~\cite{tcg2019tpm}; IMA extends measurement to loaded code~\cite{sailer2004ima}; bootstrapping trust from those measurements raises completeness and baseline questions outside the protocol~\cite{parno2008bootstrapping}. vTPMs bring these primitives to virtual machines~\cite{berger2006vtpm}. With AMD SEV-SNP~\cite{amd2020sevsnp} or Intel TDX~\cite{intel2022tdx}, a vTPM can be placed inside the guest's trust boundary, for example in an SVSM~\cite{coconut2024svsm} or as an ephemeral vTPM~\cite{narayanan2023evtpm}, so that the hypervisor no longer has to be trusted.
+
+\textbf{Behavioural ransomware detection.} Runtime detectors observe file-system and I/O behaviour~\cite{kharraz2016unveil,continella2016shieldfs,scaife2016cryptolock,kharraz2017redemption,mehnaz2018rwguard}; surveys cover the wider landscape~\cite{oz2022survey}. Hypervisor-level storage and memory access patterns (RanSMAP~\cite{hirano2025ransmap}) suit a virtualised setting because they can be collected below the guest. Our detector is Agentic SABRE~\cite{kabuye2026sabre,anontifs2026}, which fuses behavioural, semantic and knowledge agents with Monte Carlo Dropout uncertainty~\cite{gal2016dropout}.
+
+\textbf{Drift, calibration and evasion.} Malware classifiers degrade under concept drift, and conformal evaluation can detect it~\cite{jordaney2017transcend,barbero2022transcending,vovk2005conformal}. Feature-space evasion bounds what a problem-space attacker can achieve~\cite{pierazzi2020problemspace,madry2018towards,athalye2018obfuscated}. Data snooping, spurious correlations and inappropriate baselines are common pitfalls in security ML~\cite{arp2022dos}; \S\ref{sec:data} reports three instances we found in our own pipeline.
+
+\textbf{Risk-adaptive access control.} RAdAC adjusts access to contextual risk~\cite{kandala2011radac}, typically treating platform trust as one more risk factor; Zero Trust architectures evaluate trust per request~\cite{rose2020zerotrust}. Our policy keeps per-session evaluation but refuses to let any risk reading outweigh a failed attestation.
+
+% ============================================================================
+\section{Threat Model}
+\label{sec:threat}
+
+\textbf{Assets and decision.} A key broker releases a per-session workload key to a VM if the policy allows it. The adversary wants the key on a platform it controls or on which ransomware runs.
+
+\textbf{Adversaries.} (A1) A \emph{platform adversary} modifies firmware, boot loader, kernel or Secure Boot configuration. (A2) A \emph{guest adversary} runs ransomware with root privileges in an otherwise correctly booted guest; it can read and write guest memory and extend, but not reset, non-resettable PCRs. (A3) A \emph{network adversary} records, replays and modifies attestation evidence. We assume the TPM is correct and its EK is genuine. In our evaluation the vTPM is provided by the hypervisor, which we therefore trust; removing that assumption requires a confidential VM whose hardware report binds the vTPM (\S\ref{sec:discussion}).
+
+\textbf{Out of scope.} An adversary that subverts the behavioural collector itself (A2 with code injection into the measured collector) can feed the detector arbitrary telemetry; we treat collector integrity as a measurement problem for IMA-style mechanisms~\cite{sailer2004ima}. Keys already released before a verdict cannot be retracted; our guarantees are forward-only.
+
+% ============================================================================
+\section{Design}
+\label{sec:design}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/architecture.pdf}
+\caption{Architecture. Behavioural evidence (left) and hardware trust (right) are computed on disjoint state and meet only at the policy. \textsc{Allow} releases the key on two TPM-enforced paths; a containment decision extends PCR~15, so later attestations fail until the platform is remediated.}
+\label{fig:arch}
+\end{figure}
+
+Figure~\ref{fig:arch} shows the components and how they meet.
+
+\textbf{Signals.} Per session, the verifier obtains an attestation predicate $a\in\{0,1\}$ from a quote, and the detector reports a fused ransomware risk $p\in[0,1]$ and an epistemic uncertainty $\sigma\geq0$. A conformal predictor may also report a prediction set $c\subseteq\{B,R\}$.
+
+\textbf{Policy.} With thresholds $\Theta=(\tau_{\mathrm{med}},\tau_{\mathrm{high}},\kappa)$, write $\rho(p)\in\{\textsc{Low},\textsc{Med},\textsc{High}\}$ and $\upsilon(\sigma)\in\{\textsc{Low},\textsc{High}\}$ for the bucketed levels. The policy $\pi_\Theta(p,\sigma,a,c)$ returns an action set:
+\begin{equation}
+\label{eq:policy}
+\resizebox{0.9\columnwidth}{!}{$\displaystyle
+\pi_\Theta=\begin{cases}
+\{\textsc{Allow}\} & a{=}1,\ \rho{=}\textsc{Low},\ \upsilon{=}\textsc{Low}\\
+\{\textsc{Quarantine}\} & a{=}1,\ \rho{=}\textsc{High},\ \upsilon{=}\textsc{Low},\ |c|{=}1\\
+\{\textsc{Escalate}\} & a{=}1,\ \rho{=}\textsc{High},\ \upsilon{=}\textsc{High}\\
+\{\textsc{Monitor}\} & a{=}1,\ \text{otherwise}\\
+\{\textsc{DenyKey},\textsc{Isolate}\} & a{=}0,\ \rho{=}\textsc{High},\ \upsilon{=}\textsc{Low}\\
+\{\textsc{DenyKey},\textsc{Isolate},\textsc{Escalate}\} & a{=}0,\ \rho{=}\textsc{High},\ \upsilon{=}\textsc{High}\\
+\{\textsc{DenyKey}\} & a{=}0,\ \text{otherwise}
+\end{cases}$}
+\end{equation}
+The key is released only on \textsc{Allow}.
+
+\textbf{Proposition 1 (attestation dominance).} \emph{For every $\Theta$, $p$, $\sigma$ and $c$: if $a=0$ then $\textsc{DenyKey}\in\pi_\Theta(p,\sigma,a,c)$.} The three $a{=}0$ cases cover every $(\rho,\upsilon)$ and each contains \textsc{DenyKey}. The proposition is a property of the rule, not a deep result; its value is that it holds for every threshold setting and every detector output, including adversarially chosen ones, which no score that blends $a$ with $p$ can guarantee.
+
+\textbf{Containment PCR.} Attestation alone cannot see user-space ransomware on a correctly booted platform (adversary A2). We link the two halves through a TPM register. When the policy returns \textsc{Quarantine}, \textsc{Isolate} or \textsc{DenyKey} on a behavioural verdict, the guest extends a dedicated PCR (PCR~15, unused by Ubuntu~24.04 and, unlike debug PCRs 16 and 23, not resettable by software) with a record of the decision. The trusted baseline includes that PCR's initial value, so every later quote fails and $a$ becomes $0$; Proposition~1 then denies the key. Because PCRs can only be extended, the guest adversary cannot undo the verdict short of rebooting, which re-measures the platform.
+
+\textbf{Two TPM-enforced release paths.} On the \emph{remote} path the verifier checks a quote, consults the policy, and releases the key as a credential blob (\texttt{TPM2\_MakeCredential}) bound to the guest's EK and attestation key, so that only that TPM can unwrap it. On the \emph{local} path, a second key is sealed in the guest under a \texttt{PolicyPCR} over the baseline PCRs, so the guest TPM refuses to unseal it whenever the boot chain or the containment register differs. Neither path depends on a software flag in the guest.
+
+\textbf{Composition with confidential-VM attestation.} With SEV-SNP or TDX, the hardware report vouches for the initial measurement and the vTPM quote for runtime state. A verifier must check both \emph{and} their binding, for example that the hardware report's user data commits to the vTPM's attestation key; without the binding, a genuine report could be paired with another machine's vTPM quote.
+
+% ============================================================================
+\section{Implementation}
+\label{sec:impl}
+
+\textbf{Attester and verifier.} The backend separates an attester, which owns the TPM, from a verifier, which judges signed evidence and never reads the attester's TPM. All TPM operations are \texttt{tpm2-tools} invocations; no protocol logic is reimplemented. The attester provisions a persistent EK and creates the attestation key (AK) with \texttt{tpm2\_createak}. The verifier enrols the AK only if its public area carries the \emph{restricted}, sign, fixedTPM and fixedParent attributes, and binds it to the EK by credential activation. A restricted key will not sign externally supplied data that begins with \texttt{TPM\_GENERATED\_VALUE}, so it cannot sign a fabricated \texttt{TPMS\_ATTEST}. Verification (\texttt{tpm2\_checkquote}) checks the signature, that the signed \texttt{extraData} equals the nonce the verifier issued, and that the reported PCR values hash to the signed \texttt{pcrDigest}; only those quoted values are compared with the baseline.
+
+\textbf{vTPM guest.} The guest is Ubuntu~24.04 under QEMU/KVM with OVMF firmware enforcing Secure Boot and \texttt{swtpm} attached as its vTPM. Firmware, shim, GRUB and kernel measure the boot chain into PCRs 0, 2, 4 and 7. The baseline is taken from a verified quote of a known-good boot and covers those PCRs and the containment register. The verifier reaches the attester over SSH.
+
+\textbf{Detector.} Agentic SABRE~\cite{kabuye2026sabre} scores each 10-second RanSMAP window with a behavioural CNN, a semantic CNN over sentence embeddings of PE metadata, and a knowledge CNN over ATT\&CK counts, each with Monte Carlo Dropout uncertainty, fused by a CTGAN-augmented decision MLP. The three corpora share no per-sample pairing, so on RanSMAP the semantic and knowledge inputs are label-independent corpus constants (a per-family lookup would leak the label); per-window information comes from the behavioural agent.
+
+% ============================================================================
+\section{Data-Pipeline Defects and Their Correction}
+\label{sec:data}
+
+Reproducing the detector's published numbers led us to three defects in its inputs; Table~\ref{tab:corrections} summarises their effect. We report them because each looked innocuous, each inflated a reported result, and none was visible from aggregate metrics.
+
+\textbf{RDset file names encode the label.} Every ransomware row in RDset is named \texttt{VirusShare\_<hash>} and no benign row is, so the file name alone separates the classes (AUROC 1.0). The semantic pipeline embedded the name, and the semantic CNN reached held-out AUROC \nSemWithName{} with it versus \nSemWithoutName{} without it over five seeds. We drop \texttt{Name} and \texttt{md5} before any processing, as earlier work on this dataset did~\cite{kabuye2025access}, and use the \texttt{all-MiniLM-L6-v2} encoder~\cite{reimers2019sbert}; the retrained semantic agent reaches \nSemNew{} held-out AUROC.
+
+\textbf{The knowledge label was a rule over two inputs.} The knowledge agent's label was $(\text{Tactic\_Total} > 10) \lor (\text{Tool\_Total} > 2)$, and both totals were also inputs. We exclude them from the inputs, keeping 21 per-tactic, per-tool and per-platform counts, and train on the expanded 1{,}034-video RansKnow corpus; held-out AUROC is \nKnowNew{} rather than the near-perfect 0.9993 reported with the leak.
+
+\textbf{RanSMAP columns were misaligned.} Every RanSMAP log has the layout \emph{seconds, nanoseconds, address, size, entropy, type}~\cite{hirano2025ransmap}, but the extractor omitted the nanosecond column, so ``address variance'' was the variance of nanoseconds, ``throughput'' summed addresses, and ``write entropy'' was the write size; the recorded entropy was never used. Separately, 462 large logs are distributed as zip archives, and 24 sessions were absent from the original extraction. After correcting the mapping, extracting all archives and including all \nSessions{} sessions, the behavioural agent's family-holdout AUROC rises from 0.698 to \nBehFamily{} and its random-split AUROC from 0.965 to \nBehRandom{}.
+
+\begin{table}[t]
+\centering
+\caption{Effect of the data-pipeline corrections on held-out AUROC. Rep.: previously reported for the same agents; Corr.: with the fixed inputs.}
+\label{tab:corrections}
+\footnotesize
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Agent (split) & Defect & Rep. & Corr.\\
+\midrule
+Semantic (RDset) & name embedded & 1.0000 & \nSemNew\\
+Knowledge & label from inputs & 0.9993 & \nKnowNew\\
+Behavioural (random) & column shift & 0.965 & \nBehRandom\\
+Behavioural (family) & column shift & 0.698 & \nBehFamily\\
+Fused (family) & all & 0.678 & \nAurocFused\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Scoring asymmetry.} The earlier comparison against learned baselines counted every ransomware window our policy escalated as a miss \emph{and} charged the escalation cost, while baselines were charged only the latter, and it tuned one of the policy's thresholds against two of each baseline's. We score all methods identically (\S\ref{sec:eval-triage}).
+
+% ============================================================================
+\section{Evaluation: Attestation}
+\label{sec:eval-attestation}
+
+\begin{table}[t]
+\centering
+\caption{Attestation against a host \texttt{swtpm} (\nHostTrials{} trials per row): share of attempts the verifier accepts or the TPM performs.}
+\label{tab:host}
+\footnotesize
+\begin{tabular}{@{}lc@{}}
+\toprule
+Attempt & Outcome\\
+\midrule
+Replayed quote presented with a fresh nonce & \nReplayAccepted{} accepted\\
+Quote of a platform tampered before quoting & \nTamperAccepted{} accepted\\
+Fresh quote with earlier trusted PCR values & \nForgedReportAccepted{} accepted\\
+Forged quote, unrestricted signing key as AK & \nForgeryAccepted{} accepted\\
+Same forgery signed with the restricted AK & \nForgeryRefused{} refused by TPM\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Host TPM.} Table~\ref{tab:host} summarises the host experiments. Against a host \texttt{swtpm} (\nHostTrials{} trials per attack), the verifier rejects every replayed quote presented with a fresh nonce, every quote of a platform tampered before quoting, and every genuine quote sent with PCR values copied from an earlier trusted quote (these no longer hash to the signed digest). The attestation key's attributes matter as much as the protocol: with an unrestricted signing key in the AK role, a tampered platform rewrote a genuine \texttt{TPMS\_ATTEST}'s \texttt{pcrDigest} to the baseline's and signed it, and a verifier accepting that key accepted \nForgeryAccepted{} of the forgeries; with the restricted AK the TPM refused \nForgeryRefused{} of them (\texttt{TPM\_RC\_TICKET}). A quote-plus-verify round trip takes a median of \nHostLatencyMs{}~ms with one CLI process per operation.
+
+\begin{table}[t]
+\centering
+\caption{Attestation-gated key release in the vTPM guest (\nVmTrials{} trials per row). Rates of attestation passing, remote (credential-wrapped) release, and local (PCR-sealed) unsealing.}
+\label{tab:vm}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Condition & Attest & Remote & Sealed\\
+\midrule
+Secure Boot on (3 boots)$^\dagger$ & 100\% & 100\% & 100\%\\
+Secure Boot off & 0\% & 0\% & 0\%\\
+After ransomware verdict & 0\% & 0\% & 0\%\\
+Replay or forged PCR report & 0\% & 0\% & --\\
+Blob unwrapped by another TPM & -- & 0\% & --\\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $^\dagger$Initial boot, after the Secure-Boot-off boot, and after remediation.}
+\end{tabular}
+\end{table}
+
+\textbf{vTPM guest.} Table~\ref{tab:vm} reports the guest experiment. Booting the same disk and vTPM state without Secure Boot changes the measured boot, and neither key is released on either path. A confident ransomware verdict on the attested guest yields \textsc{Quarantine}; the guest extends PCR~15, root in the guest cannot reset it, and release is denied on both paths until a remediation reboot. A credential blob released to the guest cannot be unwrapped by a different TPM. Inside the guest, \texttt{tpm2\_quote} takes a median of \nVmQuoteMs{}~ms; a full release takes \nVmReleaseMs{}~ms end to end, dominated by one SSH round trip per CLI call.
+
+% ============================================================================
+\section{Evaluation: Detector}
+\label{sec:eval-detector}
+
+All detector results use the corrected pipeline (\S\ref{sec:data}) and RanSMAP's family-holdout split: REvil and WannaCry (ransomware) and Firefox and Zip (benign) are unseen during training, giving \nTestWindows{} test windows from \nTestSessions{} sessions. Splits are by session to prevent within-session leakage.
+
+\textbf{Ranking quality under family shift.} The fused detector reaches AUROC \nAurocFused{} ($\pm$\nAurocFusedStd{} over six training seeds) on the family-holdout test set. It is a modest ranker: at a containment rate that affects 5\% of benign windows, it misses \nMissAtFive{} of ransomware windows.
+
+\textbf{Conformal coverage collapses.} Class-conditional (Mondrian) conformal thresholds calibrated on in-distribution validation windows give \nCovNinetyFive{} empirical coverage at a 95\% target, \nCovNinetyNine{} at 99\% and \nCovNinety{} at 90\% on the shifted test set. The guarantee holds only under exchangeability, which family shift violates~\cite{jordaney2017transcend,barbero2022transcending}. At the 95\% calibration the conformal set changes no policy decision relative to a threshold placeholder (\nConformalFlips{} flips in \nTestWindows{} windows), because its ambiguous region lies below the policy's \textsc{High} risk threshold.
+
+\textbf{Evasion.} A feature-space EOT-PGD attack (Fig.~\ref{fig:adv})~\cite{madry2018towards,athalye2018obfuscated} against the behavioural CNN, propagated through fusion and the policy, reduces the share of ransomware windows that are quarantined or escalated from \nAdvClean{} to \nAdvEpsSmall{} at $\epsilon{=}0.1$ standard deviations per feature and \nAdvEpsMed{} at $\epsilon{=}0.25$. Mean epistemic uncertainty does not rise as the attack strengthens (\nAdvUncClean{} to \nAdvUncMed{}), so the uncertainty gate offers no protection. This is a feature-space bound, not a problem-space attack~\cite{pierazzi2020problemspace}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{figures/adversarial_robustness.pdf}
+\caption{Share of ransomware windows quarantined or escalated (solid) and mean epistemic uncertainty (dashed) under a feature-space EOT-PGD attack of budget $\epsilon$.}
+\label{fig:adv}
+\end{figure}
+
+% ============================================================================
+\section{Evaluation: Triage}
+\label{sec:eval-triage}
+
+We compare the policy with five learned baselines (logistic regression, a depth-3 tree, a random forest, gradient boosting, a small MLP) and a monotonic gradient-boosted model over $(p,\sigma,\text{conformal ambiguity})$, all fitted on the identical fused signal on validation windows. All methods are scored by one shared implementation; an escalated ransomware window is not a miss for any method. Results are means over \nSeeds{} seeds unless stated.
+
+\textbf{Weighted cost is uninformative here.} With miss, over-containment and escalation costs $(10,3,1)$, escalating every window costs \nEscAllCost{} and containing every window \nContainAllCost{}, while the best method costs \nBestLearnedCost{} and the tuned policy \nPolicyCost{}. The same holds at every miss-to-false-alarm cost ratio of 2 or more. A detector this weak cannot beat blanket action under such weights, so we compare methods without weights.
+
+\begin{table}[t]
+\centering
+\caption{Detection quality on the family-holdout test set (mean over \nSeeds{} seeds).}
+\label{tab:quality}
+\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Score & ROC AUC & PR AUC\\
+\midrule
+\TabQualityRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Detection quality.} Table~\ref{tab:quality} reports threshold-free quality. Every learned baseline is a function of $(p,\sigma)$, and none ranks windows better than the fused risk $p$ itself.
+
+\textbf{Thresholds do not transfer.} Containment thresholds chosen on validation for at most 5\% false containment give \nFcTransferMin{}--\nFcTransferMax{} false containment on the test families. Fixed thresholds tuned on known families are therefore unreliable in deployment; so are escalation budgets set on validation (a 5\% validation budget yields \nEscTransferMin{}--\nEscTransferMax{} escalation on test).
+
+\begin{table*}[t]
+\centering
+\caption{Triage at matched rates: contain the top 5\% of test windows by each method's score and escalate the next $c$. Miss rate (ransomware neither contained nor escalated), escalation precision (share of escalated windows that are ransomware) and false-containment rate; mean over \nSeeds{} seeds.}
+\label{tab:rate}
+\footnotesize
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+& \multicolumn{3}{c}{$c=5\%$} & \multicolumn{3}{c}{$c=10\%$} & \multicolumn{3}{c}{$c=20\%$}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+Method & Miss & Esc.\ prec. & False cont. & Miss & Esc.\ prec. & False cont. & Miss & Esc.\ prec. & False cont.\\
+\midrule
+\TabRateRows
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/capacity.pdf}
+\caption{Miss rate (left) and escalation precision (right) against analyst capacity $c$, containing the top 5\% of test windows and escalating the next $c$; mean $\pm$ one standard deviation over \nSeeds{} seeds. The miss-rate curves coincide; uncertainty gating spends the same escalation budget on windows more likely to be ransomware.}
+\label{fig:capacity}
+\end{figure*}
+
+\textbf{Triage at matched rates.} Because thresholds do not transfer, we fix the action rates instead, as a capacity-limited operations team would: contain the top 5\% of test windows by each method's score and escalate the next $c$ (Table~\ref{tab:rate}, Fig.~\ref{fig:capacity}). This uses no test labels. The policy is evaluated in two forms: ranking by risk alone, and its own rule, which contains high-risk windows only when uncertainty is low and escalates high-risk windows when it is high. At every capacity, all methods miss the same share of ransomware to within about one percentage point. Uncertainty gating does not reduce misses, but it raises escalation precision at small capacities (\nGatedPrecFive{} versus \nRankedPrecFive{} at $c{=}5\%$), at the cost of slightly more false containment (\nGatedFcFive{} versus \nRankedFcFive{}). Even escalating 20\% of windows, roughly \nMissTwenty{} of ransomware windows from unseen families go unhandled.
+
+% ============================================================================
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\textbf{What the evaluation supports.} The learned side degrades on every axis that matters for key release, and the choice of triage rule cannot fix a detector that does not see the threat. The hardware side's guarantees do not depend on detector quality. This is the asymmetry that motivates a hard gate: blending attestation into a learned score would let the degradable side override the side that does not degrade.
+
+\textbf{No confidential VM.} Our guest is an ordinary KVM VM whose vTPM is provided by a hypervisor we trust. With SEV-SNP or TDX the vTPM can move into the guest's trust boundary~\cite{coconut2024svsm,narayanan2023evtpm}; the composition of \S\ref{sec:design} then requires checking the hardware report, the quote and their binding. We have not run that configuration. The EK is trusted on first use rather than validated against a manufacturer certificate chain.
+
+\textbf{Per-session attestation and TOCTOU.} A quote attests state at quote time. Binding telemetry to a PCR that the collector extends per window narrows the gap only if the verifier can replay an event log of those extensions against what the detector consumed, and only if extension rights are restricted to the collector; a guest root can otherwise extend the same register. Proving collector liveness with a monotonic NV counter requires certifying the counter (\texttt{TPM2\_NV\_Certify}), not quoting it, and must respect TPM NV write-rate limits. We leave this mechanism to future work.
+
+\textbf{Detector inputs.} On RanSMAP the semantic and knowledge agents contribute corpus constants, so the fused detector is effectively behavioural; a dataset that pairs executables, behaviour and threat intelligence per sample would be needed to test multi-modal fusion properly. Our feature-space attack bounds rather than enacts a problem-space attacker.
+
+\textbf{Forward-only guarantees.} Containment stops future releases; it cannot retract a key already unsealed into guest memory.
+
+% ============================================================================
+\section{Conclusion}
+Hardware attestation and behavioural detection answer different questions and fail differently. Evaluated on real components and a corrected pipeline, the hardware side withholds keys from tampered, replayed, forged and contained platforms by construction, while the learned side ranks unseen ransomware families modestly, loses calibration under shift, fails to transfer thresholds and can be evaded. A key-release policy should therefore make attestation a hard gate and use the detector to decide only what happens on platforms that attest, with the containment PCR making its strongest verdicts binding.
+
+\section*{Data and Code Availability}
+All code, the corrected extraction and scoring, experiment scripts and result files are available at \url{https://github.com/Henrinnes/Hardware-Attested-Agentic-SABRE} and \url{https://github.com/Henrinnes/Agentic_SABRE}. RanSMAP, RDset and RansKnow are public.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+% TODO(authors): replace with your own biographies; IEEE CS journals require them.
+\begin{IEEEbiographynophoto}{Henry Kabuye}
+\textcolor{red}{[Biography to be written by the author.]}
+\end{IEEEbiographynophoto}
+\begin{IEEEbiographynophoto}{Biju Issac}
+\textcolor{red}{[Biography to be written by the author.]}
+\end{IEEEbiographynophoto}
+\begin{IEEEbiographynophoto}{Jeyamohan Neera}
+\textcolor{red}{[Biography to be written by the author.]}
+\end{IEEEbiographynophoto}
+
+\end{document}
