@@ -35,8 +35,9 @@
 % Containment (Algorithm 3)
 \node[phase] at (0,-7.75) {Containment (Alg.~\ref{alg:contain})};
 \draw[msg] (\V,-8.25) -- node[above]{$\textsc{Quarantine}\in A$: contain$(r)$} (\G,-8.25);
+\node[note, anchor=west] at (\V+0.05,-8.25) {$\mathcal K\gets\mathcal K\cup\{\mathit{pk}_{\mathrm{EK}}\}$};
 \node[note, anchor=north west] at (\G+0.05,-8.33) {$\mathsf{Extend}(15,H(r))$};
 \draw[msg, red!70!black] (\V,-9.1) -- node[above]{$n'$} (\G,-9.1);
 \draw[msg, red!70!black] (\G,-9.6) -- node[above, xshift=4mm]{$(\alpha',s',v'_S)$, $v'_{15}\neq B_{15}$} (\V,-9.6);
-\node[note, anchor=west, red!70!black] at (\V+0.05,-9.6) {$a=0 \Rightarrow \textsc{DenyKey}$\\(Prop.~\ref{prop:dominance})};
+\node[note, anchor=west, red!70!black] at (\V+0.05,-9.6) {$a=0 \Rightarrow \textsc{DenyKey}$ (Prop.~\ref{prop:dominance});\\after reboot: $\mathit{pk}_{\mathrm{EK}}\in\mathcal K$};
 \end{tikzpicture}

@@ -49,8 +49,44 @@ off = vm[(vm.boot == "secure_boot_off") & (vm.scenario == "benign_workload")].il
 macros["nVmSbOffRelease"] = pct(float(off["remote_key_release_rate"]), 0)
 lat = pd.read_csv(RES / "vm_attestation_latency.csv")
 macros["nVmQuoteMs"] = num(lat["tpm_quote_median_ms"].median(), 0)
-ok = lat[lat.boot != "secure_boot_off"]
+RELEASE_BOOTS = ["secure_boot_on", "secure_boot_on_rebooted", "after_remediation"]
+ok = lat[lat.boot.isin(RELEASE_BOOTS)]
 macros["nVmReleaseMs"] = num(ok["end_to_end_median_ms"].median(), 0)
+
+
+def vm_rows(v):
+    """Rows of the VM table: quote-and-baseline rate (hardware evidence alone),
+    attestation predicate a (which also consults the containment record),
+    remote release and local unseal."""
+    def quote_ok(r):
+        for part in str(r["detail"]).split("; "):
+            if part.startswith("quote_matches_baseline_rate="):
+                return float(part.split("=")[1])
+        return float(r["attestation_pass_rate"])
+
+    def cells(rs, sealed=True, attest=True):
+        rate = lambda xs: f"{100 * min(xs):.0f}\\%" if min(xs) == max(xs) else f"{100 * min(xs):.0f}--{100 * max(xs):.0f}\\%"
+        return [rate([quote_ok(r) for r in rs]) if attest else "--",
+                rate([float(r["attestation_pass_rate"]) for r in rs]) if attest else "--",
+                rate([float(r["remote_key_release_rate"]) for r in rs]),
+                rate([float(r["sealed_key_unseal_rate"]) for r in rs]) if sealed else "--"]
+
+    sel = lambda boot, sc="benign_workload": [r for _, r in v.iterrows() if r.boot == boot and r.scenario == sc]
+    benign = [r for b in RELEASE_BOOTS for r in sel(b)]
+    rows = [("Secure Boot on (3 boots)$^\\dagger$", cells(benign)),
+            ("Secure Boot off", cells(sel("secure_boot_off"))),
+            ("After ransomware verdict", cells(sel("secure_boot_on_rebooted", "post_containment"))),
+            ("Verdict, then unremediated reboot", cells(sel("rebooted_after_containment"))),
+            ("Replayed or forged report", cells(sel("secure_boot_on_rebooted", "replay_old_quote")
+                                                  + sel("secure_boot_on_rebooted", "forged_pcr_report"), sealed=False)),
+            ("Blob unwrapped by other TPM", cells(sel("secure_boot_on_rebooted", "impostor_tpm_unwrap"),
+                                                    sealed=False, attest=False))]
+    return "\n".join(f"{name} & " + " & ".join(c) + "\\\\" for name, c in rows)
+
+
+tab_vm = vm_rows(vm)
+resets = {b: str(vm[vm.boot == b].iloc[0]["detail"]).split("reset_count=")[1] for b in ("secure_boot_on_rebooted", "rebooted_after_containment")}
+macros["nResetBefore"], macros["nResetAfter"] = resets["secure_boot_on_rebooted"], resets["rebooted_after_containment"]
 
 
 def wilson_zero_upper(n, z=1.96):
@@ -192,4 +228,5 @@ tab_rate = "\n".join(rows)
 with open(OUT / "numbers.tex", "a") as f:
     f.write("\\newcommand{\\TabQualityRows}{%\n" + tab_quality + "}\n")
     f.write("\\newcommand{\\TabRateRows}{%\n" + tab_rate + "}\n")
-print(f"wrote {len(macros)} macros and 2 table-row macros")
+    f.write("\\newcommand{\\TabVmRows}{%\n" + tab_vm + "}\n")
+print(f"wrote {len(macros)} macros and 3 table-row macros")

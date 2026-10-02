@@ -29,8 +29,11 @@ Subcommands (run in order by scripts/vtpm_vm/run_vm_experiment.sh):
   check    N trials of quote -> verify -> policy -> both key releases,
            labelled with the boot condition (e.g. secure_boot_off)
   attacks  replay, forged PCR report, impostor TPM, then SABRE-triggered
-           containment (PCR 15) and an attempt to reset it; leaves the
-           guest contained until reboot, so run it last
+           containment (PCR 15) and an attempt to reset it; the verifier
+           also records the containment against the guest's EK
+  check    (after an unremediated reboot) PCR 15 is clear again, but the
+           verifier's record still denies release
+  remediate  operator confirms remediation; the record is cleared
 
 State (enrolled identity, baseline, keys) lives in data/vm_attestation/,
 which is not tracked in git. Results are appended to
@@ -53,6 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from policy import ConformalLabel, ConformalResult, PolicyAction, ZeroTrustPolicyEngine  # noqa: E402
 from tpm.real_attestation import (  # noqa: E402
     AttesterIdentity,
+    ContainmentRecord,
     LocalRunner,
     RealQuote,
     SshRunner,
@@ -65,6 +69,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RESULTS_DIR = ROOT / "results"
 STATE_DIR = ROOT / "data" / "vm_attestation"
 STATE_FILE = STATE_DIR / "state.json"
+CONTAINMENT_FILE = STATE_DIR / "verifier" / "containment.json"
 GUEST_TCTI = "device:/dev/tpmrm0"
 GUEST_WORK_DIR = "/var/lib/sabre-tpm"
 
@@ -101,7 +106,7 @@ def _load_state() -> dict:
 
 def _verifier(state: dict) -> Tpm2Verifier:
     """Rebuild the verifier from enrolled state without re-enrolling."""
-    verifier = Tpm2Verifier(STATE_DIR / "verifier")
+    verifier = Tpm2Verifier(STATE_DIR / "verifier", ContainmentRecord(CONTAINMENT_FILE))
     identity = AttesterIdentity(bytes.fromhex(state["ek_public"]), bytes.fromhex(state["ak_public"]))
     verifier.identity = identity
     verifier._ak_pem.write_text(state["ak_pem"])
@@ -128,6 +133,7 @@ def _ms_stats(seconds: list[float]) -> tuple[float, float]:
 def enroll(args) -> None:
     guest = _guest(args)
     identity = guest.provision()
+    CONTAINMENT_FILE.unlink(missing_ok=True)  # a fresh enrolment starts uncontained
     verifier = Tpm2Verifier(STATE_DIR / "verifier")
     result = verifier.enroll(identity, guest)
     print(f"AK enrollment: {result.reason}")
@@ -184,7 +190,10 @@ def _trial(guest: Tpm2Attester, verifier: Tpm2Verifier, state: dict,
     except Tpm2ToolsError:
         unsealed_ok = False
 
-    return dict(passed=attestation.passed, reason=attestation.reason, released=released,
+    # Hardware evidence alone: quote valid and PCRs at baseline, whatever the record says.
+    hw_ok = attestation.passed or attestation.reason == "platform_contained_pending_remediation"
+    return dict(passed=attestation.passed, reason=attestation.reason, released=released, hw_ok=hw_ok,
+                reset_count=attestation.reset_count,
                 unsealed=unsealed_ok, tpm_s=tpm_seconds, e2e_s=e2e_seconds,
                 decision=sorted(a.value for a in decision.actions))
 
@@ -193,11 +202,14 @@ def _check_rows(boot: str, scenario: str, trials: list[dict]) -> dict:
     n = len(trials)
     reasons = sorted({t["reason"] for t in trials})
     decisions = sorted({"+".join(t["decision"]) for t in trials})
+    resets = sorted({str(t["reset_count"]) for t in trials})
     return dict(boot=boot, scenario=scenario, n_trials=n,
                 attestation_pass_rate=sum(t["passed"] for t in trials) / n,
                 remote_key_release_rate=sum(t["released"] for t in trials) / n,
                 sealed_key_unseal_rate=sum(t["unsealed"] for t in trials) / n,
-                detail=f"reasons={'|'.join(reasons)}; policy={'|'.join(decisions)}")
+                detail=f"reasons={'|'.join(reasons)}; policy={'|'.join(decisions)}; "
+                       f"quote_matches_baseline_rate={sum(t['hw_ok'] for t in trials) / n:.2f}; "
+                       f"reset_count={'|'.join(resets)}")
 
 
 def check(args) -> None:
@@ -284,6 +296,8 @@ def attacks(args) -> None:
     if not decision.actions & CONTAINMENT_ACTIONS:
         sys.exit("policy did not call for containment; aborting before extending PCR 15")
     guest.extend_pcr(PCR_CONTAINMENT, f"sabre-containment:{decision.reason}")
+    verifier.record_containment(decision.reason, attestation)
+    print(f"  verifier recorded containment at resetCount={attestation.reset_count}")
     reset_allowed = guest.reset_pcr(PCR_CONTAINMENT)
     print(f"  PCR {PCR_CONTAINMENT} reset by guest root allowed: {reset_allowed}")
 
@@ -299,9 +313,19 @@ def attacks(args) -> None:
     _append(RESULTS_DIR / "vm_attestation.csv", RESULT_FIELDS, rows)
 
 
+# -- remediate ----------------------------------------------------------------
+
+def remediate(args) -> None:
+    """Operator confirms the guest was remediated; clears the verifier's record."""
+    verifier = _verifier(_load_state())
+    if not verifier.record_remediation(args.note):
+        sys.exit("platform was not contained")
+    print(f"Remediation recorded: {args.note}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", choices=["enroll", "check", "attacks"])
+    parser.add_argument("command", choices=["enroll", "check", "attacks", "remediate"])
     parser.add_argument("--host", default="localhost")
     parser.add_argument("--port", type=int, default=2222)
     parser.add_argument("--user", default="ubuntu")
@@ -310,8 +334,10 @@ def main() -> None:
     parser.add_argument("--trials", type=int, default=N_TRIALS)
     parser.add_argument("--impostor-tcti", help="TCTI of a second TPM for the impostor scenario, "
                         "e.g. swtpm:host=localhost,port=2321")
+    parser.add_argument("--note", default="guest re-imaged and verified by operator",
+                        help="remediation evidence recorded by 'remediate'")
     args = parser.parse_args()
-    {"enroll": enroll, "check": check, "attacks": attacks}[args.command](args)
+    {"enroll": enroll, "check": check, "attacks": attacks, "remediate": remediate}[args.command](args)
 
 
 if __name__ == "__main__":

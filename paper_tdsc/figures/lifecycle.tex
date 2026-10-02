@@ -1,5 +1,5 @@
-% Platform trust lifecycle under the policy and the containment PCR.
-% Included by main.tex.
+% Platform trust lifecycle under the policy, the containment PCR and the
+% verifier's containment record. Included by main.tex.
 \begin{tikzpicture}[
   font=\scriptsize, >=latex,
   st/.style={draw, rounded corners=3pt, thick, minimum width=2.05cm, minimum height=1.0cm, align=center, fill=#1},
@@ -8,14 +8,16 @@
 ]
 \node[st=gray!10, minimum width=1.45cm] (off) at (0,0) {Reset\\$R_i \gets 0$};
 \node[st=green!12]  (trusted)   at (2.75,0.95)  {\textbf{Trusted}\\$R_S=B_S$, $a=1$\\key iff \textsc{Allow}};
-\node[st=red!12]    (contained) at (6.95,0.95)  {\textbf{Contained}\\$R_{15}\neq B_{15}$, $a=0$\\\textsc{DenyKey}};
-\node[st=orange!18] (untrusted) at (4.9,-1.4) {\textbf{Untrusted boot}\\$R_i\neq B_i$, $i\in\{0,2,4,7\}$\\$a=0$: \textsc{DenyKey}};
+\node[st=red!12]    (contained) at (6.8,0.95)  {\textbf{Contained}\\$R_{15}\neq B_{15}$, $a=0$\\\textsc{DenyKey}};
+\node[st=orange!18] (untrusted) at (2.75,-1.55) {\textbf{Untrusted boot}\\$R_i\neq B_i$, $i\in\{0,2,4,7\}$\\$a=0$: \textsc{DenyKey}};
+\node[st=violet!12] (recorded)  at (6.8,-1.55) {\textbf{Recorded}\\$R_S{=}B_S$, $\mathit{pk}_{\mathrm{EK}}{\in}\mathcal K$\\$a=0$; local key open};
 
 \draw[tr] (off.north east) -- node[lab, above left]{baseline\\boot} (trusted.west);
-\draw[tr] (off.south east) -- node[lab, below left]{tampered /\\SB off} (untrusted.west);
-\draw[tr] (trusted) -- node[lab, above]{$\rho=\textsc{High}$:} node[lab, below]{$\mathsf{Extend}$\\$(15,H(r))$} (contained);
-\draw[tr, dashed] (contained.north) -- ++(0,0.4) -| node[lab, above, pos=0.25]{reboot; verifier keeps record until remediation} (off.north);
+\draw[tr] (off.south east) -- node[lab, above right]{tampered /\\SB off} (untrusted.west);
+\draw[tr] (trusted) -- node[lab, above]{$\rho{=}\textsc{High}$:\\add to $\mathcal K$,\\extend 15} (contained);
+\draw[tr, dashed] (contained) -- node[lab, right]{reboot\\(any party)} (recorded);
+\draw[tr] (recorded.north west) -- node[lab, below, sloped]{operator remediation} (trusted.south east);
 \draw[tr, dashed] (untrusted.south) -- ++(0,-0.35) -| node[lab, below, pos=0.25]{reboot} (off.south);
-\draw[tr] (trusted.south west) ++(0.35,0) to[out=-110, in=-70, looseness=5] node[lab, below]{\textsc{Allow}: release $k$} ++(0.6,0);
-\draw[tr] (contained.south) ++(-0.3,0) to[out=-110, in=-70, looseness=5] node[lab, below, align=left]{any $\mathsf{Extend}$\\(Prop.~\ref{prop:containment})} ++(0.6,0);
+\draw[tr] (trusted.north) ++(-0.3,0) to[out=110, in=70, looseness=5] node[lab, above]{\textsc{Allow}: release $k$} ++(0.6,0);
+\draw[tr] (contained.north) ++(-0.3,0) to[out=110, in=70, looseness=5] node[lab, above]{any $\mathsf{Extend}$ (Prop.~\ref{prop:containment})} ++(0.6,0);
 \end{tikzpicture}

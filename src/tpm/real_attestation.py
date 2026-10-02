@@ -41,6 +41,7 @@ manager (/dev/tpmrm0) this is unnecessary and skipped.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shlex
 import struct
@@ -172,6 +173,87 @@ class RealAttestationResult:
     passed: bool
     reason: str
     quoted_pcrs: Dict[int, str] = field(default_factory=dict)
+    reset_count: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class AttestHeader:
+    """Leading fields of a TPMS_ATTEST (TPM 2.0 Part 2, Table 131)."""
+
+    magic: int
+    type: int
+    extra_data: bytes
+    clock: int
+    reset_count: int
+    restart_count: int
+    safe: bool
+
+
+def parse_attest(message: bytes) -> AttestHeader:
+    """
+    Parse magic, type, extraData and clockInfo from a marshalled TPMS_ATTEST.
+    resetCount is incremented by every TPM Reset (e.g. a reboot) and is not
+    obfuscated for keys in the endorsement hierarchy, such as an AK created
+    under the EK by tpm2_createak.
+    """
+    magic, typ = struct.unpack_from(">IH", message, 0)
+    off = 6
+    (n,) = struct.unpack_from(">H", message, off)  # qualifiedSigner
+    off += 2 + n
+    (n,) = struct.unpack_from(">H", message, off)  # extraData
+    extra = message[off + 2:off + 2 + n]
+    off += 2 + n
+    clock, reset, restart, safe = struct.unpack_from(">QIIB", message, off)
+    return AttestHeader(magic, typ, extra, clock, reset, restart, bool(safe))
+
+
+class ContainmentRecord:
+    """
+    The verifier's own record of contained platforms, keyed by EK.
+
+    PCR 15 makes a containment verdict binding only until the next reboot,
+    and a guest adversary can reboot. This record survives reboots (and
+    verifier restarts): a platform in it fails attestation however its PCRs
+    read, until an operator records remediation.
+    """
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+
+    @staticmethod
+    def platform_id(ek_public: bytes) -> str:
+        return hashlib.sha256(ek_public).hexdigest()
+
+    def _load(self) -> dict:
+        if self.path.exists():
+            return json.loads(self.path.read_text())
+        return {"contained": {}, "history": []}
+
+    def _save(self, data: dict) -> None:
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2))
+        os.replace(tmp, self.path)
+
+    def entry(self, ek_public: bytes) -> Optional[dict]:
+        return self._load()["contained"].get(self.platform_id(ek_public))
+
+    def contain(self, ek_public: bytes, reason: str, reset_count: Optional[int]) -> None:
+        data = self._load()
+        pid = self.platform_id(ek_public)
+        data["contained"][pid] = {"reason": reason, "reset_count": reset_count, "since": time.time()}
+        data["history"].append({"platform": pid, "event": "contain", "reason": reason, "time": time.time()})
+        self._save(data)
+
+    def remediate(self, ek_public: bytes, note: str) -> bool:
+        """Record operator-confirmed remediation; returns False if not contained."""
+        data = self._load()
+        pid = self.platform_id(ek_public)
+        if data["contained"].pop(pid, None) is None:
+            return False
+        data["history"].append({"platform": pid, "event": "remediate", "note": note, "time": time.time()})
+        self._save(data)
+        return True
 
 
 def parse_public(tpm2b_public: bytes) -> Tuple[int, int, str]:
@@ -379,9 +461,11 @@ class Tpm2Verifier:
     wrapped so that only the enrolled TPM can unwrap them.
     """
 
-    def __init__(self, work_dir: Optional[Path] = None):
+    def __init__(self, work_dir: Optional[Path] = None,
+                 containment: Optional[ContainmentRecord] = None):
         self.work_dir = Path(work_dir) if work_dir else Path(tempfile.mkdtemp(prefix="tpm2_verifier_"))
         self.work_dir.mkdir(parents=True, exist_ok=True)
+        self.containment = containment
         self.identity: Optional[AttesterIdentity] = None
         self.ak_name: Optional[str] = None
         self._ak_pem = self.work_dir / "ak.pem"
@@ -475,12 +559,27 @@ class Tpm2Verifier:
                 return RealAttestationResult(False, "quote_signature_nonce_or_pcr_digest_invalid")
 
         quoted = parse_pcr_listing(out)
+        reset_count = parse_attest(quote.message).reset_count
         for idx, expected in (expected_pcr_hex or {}).items():
             if idx not in quoted:
-                return RealAttestationResult(False, f"pcr_{idx}_not_quoted", quoted)
+                return RealAttestationResult(False, f"pcr_{idx}_not_quoted", quoted, reset_count)
             if quoted[idx] != expected.lower():
-                return RealAttestationResult(False, f"pcr_{idx}_mismatch_untrusted_platform", quoted)
-        return RealAttestationResult(True, "quote_verified_pcrs_match_baseline", quoted)
+                return RealAttestationResult(False, f"pcr_{idx}_mismatch_untrusted_platform", quoted, reset_count)
+        # A reboot clears the containment PCR; the verifier's record does not.
+        if self.containment is not None and self.containment.entry(self.identity.ek_public) is not None:
+            return RealAttestationResult(False, "platform_contained_pending_remediation", quoted, reset_count)
+        return RealAttestationResult(True, "quote_verified_pcrs_match_baseline", quoted, reset_count)
+
+    def record_containment(self, reason: str, attestation: RealAttestationResult) -> None:
+        """Record a containment verdict for the enrolled platform (needs a ContainmentRecord)."""
+        if self.containment is None or self.identity is None:
+            raise Tpm2ToolsError("no containment record or no enrolled attester")
+        self.containment.contain(self.identity.ek_public, reason, attestation.reset_count)
+
+    def record_remediation(self, note: str) -> bool:
+        if self.containment is None or self.identity is None:
+            raise Tpm2ToolsError("no containment record or no enrolled attester")
+        return self.containment.remediate(self.identity.ek_public, note)
 
     def release_key(self, attestation: RealAttestationResult, risk_score: float,
                     risk_threshold: float = 0.5) -> bool:

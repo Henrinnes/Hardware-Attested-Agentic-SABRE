@@ -75,7 +75,7 @@ Getting to those measurements required correcting the evaluation itself. We foun
 
 \textbf{TPMs, measured boot and vTPMs.} TPM 2.0 provides measurement, quoting and sealing~\cite{tcg2019tpm}; IMA extends measurement to loaded code~\cite{sailer2004ima}; bootstrapping trust from those measurements raises completeness and baseline questions outside the protocol~\cite{parno2008bootstrapping}. vTPMs bring these primitives to virtual machines~\cite{berger2006vtpm}. With AMD SEV-SNP~\cite{amd2020sevsnp} or Intel TDX~\cite{intel2022tdx}, a vTPM can be placed inside the guest's trust boundary, for example in an SVSM~\cite{coconut2024svsm} or as an ephemeral vTPM~\cite{narayanan2023evtpm}, so that the hypervisor no longer has to be trusted.
 
-\textbf{Behavioural ransomware detection.} Runtime detectors observe file-system and I/O behaviour~\cite{kharraz2016unveil,continella2016shieldfs,scaife2016cryptolock,kharraz2017redemption,mehnaz2018rwguard}; surveys cover the wider landscape~\cite{oz2022survey}. Hypervisor-level storage and memory access patterns (RanSMAP~\cite{hirano2025ransmap}) suit a virtualised setting because they can be collected below the guest. Our detector is Agentic SABRE~\cite{kabuye2026sabre,kabuye2026tifs}, which fuses behavioural, semantic and knowledge agents with Monte Carlo Dropout uncertainty~\cite{gal2016dropout}.
+\textbf{Behavioural ransomware detection.} Runtime detectors observe file-system and I/O behaviour~\cite{kharraz2016unveil,continella2016shieldfs,scaife2016cryptolock,kharraz2017redemption,mehnaz2018rwguard}; surveys cover the wider landscape~\cite{oz2022survey}. Hypervisor-level storage and memory access patterns (RanSMAP~\cite{hirano2025ransmap}) suit a virtualised setting because they can be collected below the guest. Our detector is Agentic SABRE~\cite{kabuye2026sabre}, which fuses behavioural, semantic and knowledge agents with Monte Carlo Dropout uncertainty~\cite{gal2016dropout}.
 
 \textbf{Drift, calibration and evasion.} Malware classifiers degrade under concept drift, and conformal evaluation can detect it~\cite{jordaney2017transcend,barbero2022transcending,vovk2005conformal}. Feature-space evasion bounds what a problem-space attacker can achieve~\cite{pierazzi2020problemspace,madry2018towards,athalye2018obfuscated}. Data snooping, spurious correlations and inappropriate baselines are common pitfalls in security ML~\cite{arp2022dos}; \S\ref{sec:data} reports three instances we found in our own pipeline.
 
@@ -129,8 +129,12 @@ where $\mathtt{GEN}$ and $\mathtt{QUOTE}$ are the constants \texttt{TPM\_GENERAT
 and it sets the attestation predicate
 \begin{equation}
 \label{eq:attest}
-a = \Op{CheckQuote}(\alpha,s,v_S,n)\ \wedge\ \textstyle\bigwedge_{i\in S} v_i = B_i .
+\begin{aligned}
+a = {}&\Op{CheckQuote}(\alpha,s,v_S,n)\\
+&\wedge\ \textstyle\bigwedge_{i\in S} v_i = B_i\ \wedge\ \mathit{pk}_{\mathrm{EK}}\notin\mathcal K ,
+\end{aligned}
 \end{equation}
+where $\mathcal K$ is the verifier's \emph{containment record}: the endorsement keys of platforms that have been contained and whose remediation has not yet been confirmed.
 \end{definition}
 
 \begin{definition}[Credential]
@@ -236,11 +240,12 @@ The proposition is a property of the rule, not a deep result. Its value is that 
 \Ensure credential blob or $\bot$
 \State $n\xleftarrow{\$}\{0,1\}^{128}$; send $n$ to the attester
 \State receive $(\alpha,s,v_S)\gets\Op{Quote}_{\mathrm{AK}}(S,n)$
-\State $a\gets\Op{CheckQuote}(\alpha,s,v_S,n)\wedge(v_S=B_S)$ \Comment{\eqref{eq:checkquote}, \eqref{eq:attest}}
+\State $a\gets\Op{CheckQuote}(\alpha,s,v_S,n)\wedge(v_S{=}B_S)\wedge(\mathit{pk}_{\mathrm{EK}}{\notin}\mathcal K)$
 \State $(p,\sigma,\Gamma)\gets$ detector output, latest window
 \State $A\gets\pi_\Theta(p,\sigma,a,\Gamma)$ \Comment{\eqref{eq:policy}}
 \State $\mathcal A_C\gets\{\textsc{Quarantine},\textsc{Isolate},\textsc{DenyKey}\}$
 \If{$\rho(p)=\textsc{High}$ \textbf{and} $A\cap\mathcal A_C\neq\emptyset$}
+  \State $\mathcal K\gets\mathcal K\cup\{\mathit{pk}_{\mathrm{EK}}\}$ \Comment{survives reboots}
   \State guest runs \Call{Contain}{$A$} (Alg.~\ref{alg:contain})
 \EndIf
 \If{$\textsc{Allow}\in A$} \Return $\Op{MakeCred}(\mathit{pk}_{\mathrm{EK}},\nu_{\mathrm{AK}},k)$ \EndIf
@@ -267,7 +272,7 @@ The proposition is a property of the rule, not a deep result. Its value is that 
 
 Attestation alone cannot see user-space ransomware on a correctly booted platform (adversary A2). We link the two halves through a TPM register. When the policy returns \textsc{Quarantine}, \textsc{Isolate} or \textsc{DenyKey} on a behavioural verdict ($\rho=\textsc{High}$), the guest extends PCR~15, which Ubuntu~24.04 does not use and which, unlike debug PCRs~16 and~23, software cannot reset, with a record of the decision (Alg.~\ref{alg:contain}). Because $B_{15}=0^\lambda$ is part of the baseline, every later quote fails~\eqref{eq:attest}, $a$ becomes $0$, and Proposition~\ref{prop:dominance} denies the key. Figure~\ref{fig:lifecycle} shows the resulting platform states.
 
-\textbf{What containment does not cover.} Two limits follow from the threat model. First, the extension is issued by an agent in the guest, and an adversary that already controls that agent when the verdict arrives (A2) can suppress it. The remote path still denies the key while the detector keeps flagging the session, because \textsc{Quarantine} excludes \textsc{Allow}, but the locally sealed key remains available. Issuing the extension from outside the guest, through the hypervisor's vTPM interface or an SVSM~\cite{coconut2024svsm}, closes this gap. Second, a reboot resets PCR~15, and the guest adversary can reboot. Every quote carries the TPM's signed reset counter (\texttt{clockInfo.resetCount}), so a reset is visible to the verifier. The verifier must therefore record a containment against the platform's EK, and keep denying release after a reset until remediation is confirmed out of band. Our prototype issues the extension from the guest and remediates by an operator-initiated reboot; it does not yet keep the verifier-side record (\S\ref{sec:discussion}).
+\textbf{The verifier's containment record.} PCR~15 binds a verdict only until the next platform reset, and a guest adversary can reboot: the reboot clears PCR~15, the boot chain still matches the baseline, and the platform would attest again. A second, verifier-side layer closes this. When it instructs containment, the verifier also adds the platform's EK to its record $\mathcal K$ (Alg.~\ref{alg:session}), which by~\eqref{eq:attest} forces $a=0$ whatever the PCRs read, until an operator confirms remediation and removes the entry. The record does not depend on the guest: it holds even if a guest adversary that controls the containment agent suppresses the PCR~15 extension. The verifier also sees the reboot, because every quote carries the TPM's signed reset counter (\texttt{clockInfo.resetCount}). The record protects the remote path only. A key sealed in the guest is released by the guest's TPM, which no longer sees the verdict once PCR~15 is reset (or if the extension was suppressed); after containment such a key should be treated as exposed and rotated at remediation. Protecting it across reboots would need TPM state that the guest cannot reset, written over a channel the guest cannot observe, such as the hypervisor's vTPM interface or an SVSM~\cite{coconut2024svsm}.
 
 \begin{proposition}[Containment irreversibility]
 \label{prop:containment}
@@ -280,7 +285,7 @@ Let $m_0$ be the containment record, so the register holds $c=H(z\,\|\,m_0)$ for
 \begin{figure}[t]
 \centering
 \input{figures/lifecycle.tex}
-\caption{Platform trust lifecycle. Only \emph{Trusted} releases keys, and only on \textsc{Allow}. \emph{Contained} is absorbing until reset (Proposition~\ref{prop:containment}). Leaving it or \emph{Untrusted boot} requires a reboot that re-measures the platform; because a reboot clears PCR~15, the verifier keeps its containment record until remediation is confirmed.}
+\caption{Platform trust lifecycle. Only \emph{Trusted} releases keys, and only on \textsc{Allow}. \emph{Contained} is absorbing until reset (Proposition~\ref{prop:containment}). A reboot, which a guest adversary can trigger, clears PCR~15 but not the verifier's record $\mathcal K$, so the platform stays \emph{Recorded} (no remote release) until an operator confirms remediation (Corollary~\ref{cor:contained}).}
 \label{fig:lifecycle}
 \end{figure}
 
@@ -304,10 +309,10 @@ whenever $k$ is released in session $j$: (i) the policy returned \textsc{Allow} 
 
 \begin{corollary}[No release after containment]
 \label{cor:contained}
-After Alg.~\ref{alg:contain} runs and until platform reset, neither path releases a key, except with probability at most $\varepsilon+\Adv{pre}$.
+(a) Once Alg.~\ref{alg:session} records a containment, the remote path releases no key to that platform until remediation is recorded, across any number of reboots and whether or not PCR~15 was extended. (b) Once Alg.~\ref{alg:contain} has extended PCR~15, the local path releases no key until platform reset, except with probability at most $\Adv{pre}+\Adv{cr}$.
 \end{corollary}
 \begin{IEEEproof}
-By Proposition~\ref{prop:containment}, $R_{15}\neq B_{15}$ throughout, except with probability $\Adv{pre}$. Then (ii) of Theorem~\ref{thm:release} cannot hold, and the local path's condition $R_S=B_S$ fails.
+(a) While $\mathit{pk}_{\mathrm{EK}}\in\mathcal K$,~\eqref{eq:attest} gives $a=0$, so by Proposition~\ref{prop:dominance} $\textsc{Allow}\notin A$ and Alg.~\ref{alg:session} creates no credential. (b) By Proposition~\ref{prop:containment}, $R_{15}\neq B_{15}$ until reset, except with probability $\Adv{pre}$, so $R_S\neq B_S$ and, by Theorem~\ref{thm:release}, $\Op{Unseal}$ fails except with probability $\Adv{cr}$.
 \end{IEEEproof}
 
 Theorem~\ref{thm:release} is the reason the attestation key's attributes matter. Without the \texttt{restricted} attribute, Assumption~\ref{as:tpm} gives no guarantee about which data the AK signs, step (ii) fails, and a guest can obtain a signature on a fabricated $\alpha$. \S\ref{sec:eval-attestation} shows that this attack succeeds in every trial. The theorem also states the time-of-check limitation precisely: it speaks about $R_S$ at quote time, not at the time the key is used (\S\ref{sec:discussion}).
@@ -318,7 +323,7 @@ Theorem~\ref{thm:release} is the reason the attestation key's attributes matter.
 \section{Implementation}
 \label{sec:impl}
 
-\textbf{Attester and verifier.} The backend separates an attester, which owns the TPM, from a verifier, which judges signed evidence and never reads the attester's TPM. All TPM operations are \texttt{tpm2-tools} invocations; no protocol logic is reimplemented. The attester provisions a persistent EK and creates the attestation key (AK) with \texttt{tpm2\_createak}. The verifier enrols the AK only if its public area carries the \emph{restricted}, sign, fixedTPM and fixedParent attributes, and binds it to the EK by credential activation. A restricted key will not sign externally supplied data that begins with \texttt{TPM\_GENERATED\_VALUE}, so it cannot sign a fabricated \texttt{TPMS\_ATTEST}. Verification implements~\eqref{eq:checkquote}: the verifier checks the \texttt{TPMS\_ATTEST} header and quote type itself, and \texttt{tpm2\_checkquote} checks the signature, that the signed \texttt{extraData} equals the nonce the verifier issued, and that the reported PCR values hash to the signed \texttt{pcrDigest}; only those quoted values are compared with the baseline.
+\textbf{Attester and verifier.} The backend separates an attester, which owns the TPM, from a verifier, which judges signed evidence and never reads the attester's TPM. All TPM operations are \texttt{tpm2-tools} invocations; no protocol logic is reimplemented. The attester provisions a persistent EK and creates the attestation key (AK) with \texttt{tpm2\_createak}. The verifier enrols the AK only if its public area carries the \emph{restricted}, sign, fixedTPM and fixedParent attributes, and binds it to the EK by credential activation. A restricted key will not sign externally supplied data that begins with \texttt{TPM\_GENERATED\_VALUE}, so it cannot sign a fabricated \texttt{TPMS\_ATTEST}. Verification implements~\eqref{eq:checkquote}: the verifier checks the \texttt{TPMS\_ATTEST} header and quote type itself, and \texttt{tpm2\_checkquote} checks the signature, that the signed \texttt{extraData} equals the nonce the verifier issued, and that the reported PCR values hash to the signed \texttt{pcrDigest}; only those quoted values are compared with the baseline. The containment record $\mathcal K$ is a JSON file kept by the verifier, keyed by the SHA-256 of the EK's public area and written atomically, so it survives verifier restarts; each entry stores the reason and the reset counter at containment, and remediation is an explicit operator action that is logged.
 
 \textbf{vTPM guest.} The guest is Ubuntu~24.04 under QEMU/KVM with OVMF firmware enforcing Secure Boot and \texttt{swtpm} attached as its vTPM. Firmware, shim, GRUB and kernel measure the boot chain into PCRs 0, 2, 4 and 7. The baseline is taken from a verified quote of a known-good boot and covers those PCRs and the containment register. The verifier reaches the attester over SSH.
 
@@ -382,24 +387,21 @@ Same forgery signed with the restricted AK & \nForgeryRefused{} refused by TPM\\
 
 \begin{table}[t]
 \centering
-\caption{Attestation-gated key release in the vTPM guest (\nVmTrials{} trials per row). Rates of attestation passing, remote (credential-wrapped) release, and local (PCR-sealed) unsealing. For an observed 0\%, the 95\% Wilson upper bound is \nWilsonVm{}.}
+\caption{Attestation-gated key release in the vTPM guest (\nVmTrials{} trials per row). Quote: the quote verifies and its PCRs match the baseline; $a$: the attestation predicate~\eqref{eq:attest}, which also consults the containment record; Remote: credential-wrapped release; Sealed: local PCR-sealed unsealing. For an observed 0\%, the 95\% Wilson upper bound is \nWilsonVm{}.}
 \label{tab:vm}
 \footnotesize
-\begin{tabular}{@{}lccc@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
 \toprule
-Condition & Attest & Remote & Sealed\\
+Condition & Quote & $a$ & Remote & Sealed\\
 \midrule
-Secure Boot on (3 boots)$^\dagger$ & 100\% & 100\% & 100\%\\
-Secure Boot off & 0\% & 0\% & 0\%\\
-After ransomware verdict & 0\% & 0\% & 0\%\\
-Replay or forged PCR report & 0\% & 0\% & --\\
-Blob unwrapped by another TPM & -- & 0\% & --\\
+\TabVmRows
 \bottomrule
-\multicolumn{4}{@{}l}{\scriptsize $^\dagger$Initial boot, after the Secure-Boot-off boot, and after remediation.}
+\multicolumn{5}{@{}l}{\scriptsize $^\dagger$Initial boot, after the Secure-Boot-off boot, and after recorded remediation.}
 \end{tabular}
 \end{table}
 
-\textbf{vTPM guest.} Table~\ref{tab:vm} reports the guest experiment. Booting the same disk and vTPM state without Secure Boot changes the measured boot, and neither key is released on either path. A confident ransomware verdict on the attested guest yields \textsc{Quarantine}; the guest extends PCR~15, root in the guest cannot reset it, and release is denied on both paths until a remediation reboot, as Corollary~\ref{cor:contained} predicts. A credential blob released to the guest cannot be unwrapped by a different TPM. Inside the guest, \texttt{tpm2\_quote} takes a median of \nVmQuoteMs{}~ms; a full release takes \nVmReleaseMs{}~ms end to end, dominated by one SSH round trip per CLI call.
+\textbf{vTPM guest.} Table~\ref{tab:vm} reports the guest experiment. Booting the same disk and vTPM state without Secure Boot changes the measured boot, and neither key is released on either path. A confident ransomware verdict on the attested guest yields \textsc{Quarantine}; the verifier records the containment, the guest extends PCR~15, root in the guest cannot reset it, and release is denied on both paths. We then reboot the guest without remediating it, as a guest adversary could. The reboot clears PCR~15, and every quote again verifies and matches the baseline; the reset counter in the signed quotes rises from \nResetBefore{} to \nResetAfter{}. The guest's TPM now unseals the local key in every trial, which is the local-path limit of \S\ref{sec:containment}, but the verifier's record keeps $a=0$ and no key is released remotely in any trial, as Corollary~\ref{cor:contained}(a) predicts. Once an operator records remediation, release resumes. A credential blob released to the guest cannot be unwrapped by a different TPM. Inside the guest, \texttt{tpm2\_quote} takes a median of \nVmQuoteMs{}~ms; a full release takes \nVmReleaseMs{}~ms end to end, dominated by one SSH round trip per CLI call.
 
 % ============================================================================
 \section{Evaluation: Detector}
@@ -533,7 +535,7 @@ The policy is evaluated in two forms: ranking by risk alone, and its own rule, w
 
 \textbf{Detector inputs.} On RanSMAP the semantic and knowledge agents contribute corpus constants, so the fused detector is effectively behavioural; a dataset that pairs executables, behaviour and threat intelligence per sample would be needed to test multi-modal fusion properly. Our feature-space attack bounds rather than enacts a problem-space attacker.
 
-\textbf{Containment enforcement.} Two parts of containment are not yet implemented (\S\ref{sec:containment}): issuing the extension from outside the guest, and a verifier-side record that survives a reboot. Both are engineering steps, but until they exist a guest adversary that controls the containment agent or reboots the guest can regain the local key.
+\textbf{The local path after containment.} The verifier's record keeps the remote path closed across reboots, but a key sealed in the guest becomes unsealable again after a reboot (Table~\ref{tab:vm}), or stays so if a guest adversary suppresses the PCR~15 extension. Deployments should keep only rotatable keys on the local path and rotate them at remediation, or issue the extension and a persistent revocation from outside the guest.
 
 \textbf{Forward-only guarantees.} Containment stops future releases; it cannot retract a key already unsealed into guest memory.
 

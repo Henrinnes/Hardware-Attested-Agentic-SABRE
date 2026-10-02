@@ -6,7 +6,10 @@
 #   2. Secure Boot off  same disk and TPM, different measured boot
 #   3. Secure Boot on   back to the trusted boot
 #   4. attacks          replay, forged PCR report, impostor TPM, containment
-#   5. reboot           containment cleared by the remediation reboot
+#                       (PCR 15 extended and recorded by the verifier)
+#   5. reboot           unremediated reboot: PCR 15 is clear again, but the
+#                       verifier's containment record still denies release
+#   6. remediate        operator confirms remediation; release resumes
 #
 # Usage: ./scripts/vtpm_vm/run_vm_experiment.sh VM_DIR [IMPOSTOR_TCTI] [TRIALS]
 # IMPOSTOR_TCTI is a second TPM for the impostor scenario, e.g. a host swtpm
@@ -45,6 +48,9 @@ experiment check --boot secure_boot_on_rebooted
 experiment attacks --boot secure_boot_on_rebooted ${IMPOSTOR_TCTI:+--impostor-tcti "$IMPOSTOR_TCTI"}
 
 boot
-experiment check --boot after_containment_reboot
+experiment check --boot rebooted_after_containment
+
+experiment remediate
+experiment check --boot after_remediation
 
 echo "Results: $ROOT/results/vm_attestation.csv, $ROOT/results/vm_attestation_latency.csv"
