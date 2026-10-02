@@ -14,7 +14,7 @@
 \draw[tr] (off.north east) -- node[lab, above left]{baseline\\boot} (trusted.west);
 \draw[tr] (off.south east) -- node[lab, below left]{tampered /\\SB off} (untrusted.west);
 \draw[tr] (trusted) -- node[lab, above]{$\rho=\textsc{High}$:} node[lab, below]{$\mathsf{Extend}$\\$(15,H(r))$} (contained);
-\draw[tr, dashed] (contained.north) -- ++(0,0.4) -| node[lab, above, pos=0.25]{reboot + remediation} (off.north);
+\draw[tr, dashed] (contained.north) -- ++(0,0.4) -| node[lab, above, pos=0.25]{reboot; verifier keeps record until remediation} (off.north);
 \draw[tr, dashed] (untrusted.south) -- ++(0,-0.35) -| node[lab, below, pos=0.25]{reboot} (off.south);
 \draw[tr] (trusted.south west) ++(0.35,0) to[out=-110, in=-70, looseness=5] node[lab, below]{\textsc{Allow}: release $k$} ++(0.6,0);
 \draw[tr] (contained.south) ++(-0.3,0) to[out=-110, in=-70, looseness=5] node[lab, below, align=left]{any $\mathsf{Extend}$\\(Prop.~\ref{prop:containment})} ++(0.6,0);

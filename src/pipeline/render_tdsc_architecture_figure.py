@@ -61,11 +61,11 @@ def main():
          "restricted EK-bound AK; quote $\\to$ checkquote: $a$", TRUSTED_FILL)
     _arrow(ax, (right_x + col_w / 2, 10.5), (right_x + col_w / 2, 10.3))
 
-    _box(ax, 0.5, 6.1, 3.4, 1.4, "Mondrian conformal\ncalibration", "same score $\\to$ set $c$",
+    _box(ax, 0.5, 6.1, 3.4, 1.4, "Mondrian conformal\ncalibration", "same score $\\to$ set $\\Gamma$",
          CONFORMAL_FILL, fontsize=7.4)
     _arrow(ax, (left_x + 0.9, 8.8), (1.6, 7.5), color="#8a6d1f")
 
-    _box(ax, 2.9, 4.0, 6.2, 1.6, "Zero Trust policy $\\pi_\\Theta(p,\\sigma,a,c)$",
+    _box(ax, 2.9, 4.0, 6.2, 1.6, "Zero Trust policy $\\pi_\\Theta(p,\\sigma,a,\\Gamma)$",
          "attestation dominance: $a=0 \\Rightarrow$ DenyKey", POLICY_FILL, fontsize=9)
     _arrow(ax, (left_x + col_w - 0.4, 8.8), (4.4, 5.6))
     _arrow(ax, (right_x + col_w / 2, 8.8), (7.6, 5.6))

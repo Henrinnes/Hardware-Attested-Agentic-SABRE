@@ -27,8 +27,8 @@
 \node[note, anchor=west] at (\G+0.05,-3.78) {$\mathsf{Quote}_{\mathrm{AK}}(S,n)$};
 \draw[msg] (\G,-4.25) -- node[above, xshift=4mm]{$(\alpha,s,v_S)$} (\V,-4.25);
 \node[note, anchor=north west] at (\V+0.05,-4.15) {$a \gets \mathsf{CheckQuote}(\alpha,s,v_S,n)$\\$\phantom{a \gets{}}\wedge\ v_S=B_S$};
-\draw[msg] (\D,-5.35) -- node[above]{$(p,\sigma,c)$} (\V,-5.35);
-\node[note, anchor=west] at (\V+0.05,-5.8) {$A \gets \pi_\Theta(p,\sigma,a,c)$};
+\draw[msg] (\D,-5.35) -- node[above]{$(p,\sigma,\Gamma)$} (\V,-5.35);
+\node[note, anchor=west] at (\V+0.05,-5.8) {$A \gets \pi_\Theta(p,\sigma,a,\Gamma)$};
 \draw[msg] (\V,-6.4) -- node[above, align=center]{if $\textsc{Allow}\in A$:\\$\mathsf{MakeCred}(\mathit{pk}_{\mathrm{EK}},\mathsf{name}_{\mathrm{AK}},k)$} (\G,-6.4);
 \node[note, anchor=north west] at (\G+0.05,-6.5) {$k \gets \mathsf{ActivateCred}(\cdot)$\\[1pt]local: $k' \gets \mathsf{Unseal}$ under\\$\mathsf{PolicyPCR}(S,B_S)$};
 
