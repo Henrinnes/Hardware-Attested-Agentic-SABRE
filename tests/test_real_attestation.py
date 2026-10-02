@@ -109,6 +109,17 @@ def test_replayed_quote_claiming_fresh_nonce_is_rejected(backend):
 
 
 @requires_swtpm
+def test_quote_without_tpm_generated_header_is_rejected(backend):
+    nonce = backend.new_nonce()
+    genuine = backend.quote([16], nonce)
+    for header in (b"\x00\x00\x00\x00", struct.pack(">IH", 0xFF544347, 0x8017)):
+        altered = RealQuote(header + genuine.message[len(header):], genuine.signature, genuine.pcrs, nonce)
+        result = backend.verify(altered, [16], nonce)
+        assert not result.passed
+        assert result.reason == "not_a_tpm_generated_quote"
+
+
+@requires_swtpm
 def test_credential_released_to_attester_unwraps_to_same_key(backend):
     nonce = backend.new_nonce()
     attestation = backend.verify(backend.quote([16], nonce), [16], nonce)

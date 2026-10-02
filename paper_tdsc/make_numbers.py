@@ -52,6 +52,15 @@ macros["nVmQuoteMs"] = num(lat["tpm_quote_median_ms"].median(), 0)
 ok = lat[lat.boot != "secure_boot_off"]
 macros["nVmReleaseMs"] = num(ok["end_to_end_median_ms"].median(), 0)
 
+
+def wilson_zero_upper(n, z=1.96):
+    """Upper end of the 95% Wilson interval for 0 successes in n trials."""
+    return z * z / (n + z * z)
+
+
+macros["nWilsonHost"] = pct(wilson_zero_upper(int(float(ra["replay_n_trials"]))))
+macros["nWilsonVm"] = pct(wilson_zero_upper(int(vm["n_trials"].iloc[0])))
+
 # -- data-pipeline corrections ---------------------------------------------------
 audit = json.loads((SABRE / "results" / "audit_semantic_name_leak.json").read_text())
 mean_auc = lambda rows: np.mean([r["held_out_mc"]["auroc"] for r in rows])

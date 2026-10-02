@@ -64,6 +64,11 @@ TPMA_RESTRICTED = 1 << 16
 TPMA_DECRYPT = 1 << 17
 TPMA_SIGN = 1 << 18
 
+# TPMS_ATTEST header (TPM 2.0 Part 2, Tables 7 and 19): every structure a TPM
+# signs about its own state starts with TPM_GENERATED_VALUE, then the type.
+TPM_GENERATED_VALUE = 0xFF544347
+TPM_ST_ATTEST_QUOTE = 0x8018
+
 TPM_ALG_SHA256 = 0x000B
 
 
@@ -453,6 +458,11 @@ class Tpm2Verifier:
         """
         if self.identity is None:
             return RealAttestationResult(False, "no_enrolled_ak")
+        # A restricted AK signs data starting with TPM_GENERATED_VALUE only
+        # when the TPM built it; require that header and the quote type.
+        if len(quote.message) < 6 or struct.unpack(">IH", quote.message[:6]) != (
+                TPM_GENERATED_VALUE, TPM_ST_ATTEST_QUOTE):
+            return RealAttestationResult(False, "not_a_tpm_generated_quote")
         with tempfile.TemporaryDirectory(dir=self.work_dir) as tmp:
             msg, sig, pcrs = (Path(tmp) / n for n in ("quote.msg", "quote.sig", "quote.pcrs"))
             msg.write_bytes(quote.message)
