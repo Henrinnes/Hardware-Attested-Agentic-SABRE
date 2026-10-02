@@ -61,6 +61,7 @@ sys.path.insert(0, str(AGENTIC_SABRE_ROOT))
 import eval_sabre2 as base  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+import triage_scoring as ts  # noqa: E402
 from policy.conformal import ConformalLabel, ConformalResult  # noqa: E402
 from policy.zero_trust import PolicyAction, PolicyThresholds, ZeroTrustPolicyEngine  # noqa: E402
 
@@ -78,8 +79,7 @@ EPSILONS = [0.1, 0.25, 0.5, 1.0]  # L_inf budget, in std-dev units (features are
 # reused directly rather than recomputed, matching this project's existing
 # "reuse the real calibration, don't re-derive it" convention.
 CONFORMAL_ALPHA = 0.05
-Q1 = 0.6045590813146006
-Q0 = 0.5078073426549536
+Q1, Q0 = ts.conformal_quantiles(0.05)
 
 
 def conformal_set_from_prob(prob: float) -> ConformalResult:

@@ -16,16 +16,11 @@ experiment_ransmap_learned_escalate.py ONCE, then re-runs only the
 
 from __future__ import annotations
 
-import csv
 import os
 import sys
 from pathlib import Path
 
 import numpy as np
-from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
-from sklearn.linear_model import LogisticRegression
-from sklearn.neural_network import MLPClassifier
-from sklearn.tree import DecisionTreeClassifier
 
 AGENTIC_SABRE_ROOT = Path(os.environ.get("AGENTIC_SABRE_ROOT", "/home/henry_k/Agentic_SABRE"))
 sys.path.insert(0, str(AGENTIC_SABRE_ROOT))
@@ -33,21 +28,20 @@ sys.path.insert(0, str(AGENTIC_SABRE_ROOT))
 import eval_sabre2 as base  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from policy.conformal import ConformalResult  # noqa: E402
-from policy.zero_trust import PolicyThresholds, ZeroTrustPolicyEngine  # noqa: E402
+import triage_scoring as ts  # noqa: E402
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results"
 SPLIT = "family_holdout"
 SEED = 0
-DEFAULT_THRESHOLDS = PolicyThresholds()
 C_ESC = 1.0
-N_GRID = 60
 
 # c_FN/c_FP ratios, holding c_FP=3 fixed (so the paper's reported
 # operating point, ratio 10/3 ~= 3.33, sits inside this range) --
 # matching the reviewer-suggested sweep {1,2,5,10,20,50,100}.
 C_FP = 3.0
 RATIOS = [1, 2, 5, 10, 20, 50, 100]
+# Escalation capacity for the budget-constrained columns (fraction of windows).
+BUDGET = 0.10
 
 
 def score_subset(subset, beh_m, beh_sc, know_m, know_sc, know_lookup, sem_fill):
@@ -63,71 +57,6 @@ def score_subset(subset, beh_m, beh_sc, know_m, know_sc, know_lookup, sem_fill):
     X = np.stack([p_s_pc, p_b_pc, p_k_pc, sig_s, sig_b, sig_k], axis=1).astype(np.float32)
     sig_max = np.stack([sig_b, sig_k]).max(0)
     return X, y, sig_max
-
-
-def cost_at_threshold(probs, y, tau, c_fn, c_fp):
-    predict_ransom = probs >= tau
-    miss = float(((~predict_ransom) & (y == 1)).mean())
-    over_contain = float((predict_ransom & (y == 0)).mean())
-    return c_fn * miss + c_fp * over_contain
-
-
-def best_threshold(probs_val, y_val, c_fn, c_fp):
-    candidates = np.unique(probs_val)
-    best = (float("inf"), 0.5)
-    for tau in candidates:
-        cost = cost_at_threshold(probs_val, y_val, tau, c_fn, c_fp)
-        if cost < best[0]:
-            best = (cost, tau)
-    return best[1]
-
-
-def three_way_at_thresholds(probs, y, tau_low, tau_high, c_fn, c_fp, c_esc):
-    allow = probs < tau_low
-    escalate = (probs >= tau_low) & (probs < tau_high)
-    contain = probs >= tau_high
-    miss = float((allow & (y == 1)).mean())
-    over_contain = float((contain & (y == 0)).mean())
-    escalate_rate = float(escalate.mean())
-    cost = c_fn * miss + c_fp * over_contain + c_esc * escalate_rate
-    return cost
-
-
-def best_threshold_pair(probs_val, y_val, c_fn, c_fp, c_esc, n_grid=N_GRID):
-    quantiles = np.quantile(probs_val, np.linspace(0, 1, n_grid))
-    best = (float("inf"), quantiles[0], quantiles[0])
-    for tau_low in quantiles:
-        for tau_high in quantiles:
-            if tau_high < tau_low:
-                continue
-            cost = three_way_at_thresholds(probs_val, y_val, tau_low, tau_high, c_fn, c_fp, c_esc)
-            if cost < best[0]:
-                best = (cost, tau_low, tau_high)
-    return best[1], best[2]
-
-
-def policy_cost_3way(risk, sig, y, tau_high, c_fn, c_fp, c_esc):
-    thresholds = PolicyThresholds(risk_medium=DEFAULT_THRESHOLDS.risk_medium,
-                                   risk_high=tau_high,
-                                   uncertainty_high=DEFAULT_THRESHOLDS.uncertainty_high)
-    engine_ = ZeroTrustPolicyEngine(thresholds)
-    miss = over = esc = 0
-    for ri, ui, yi in zip(risk, sig, y):
-        conformal = ConformalResult.from_risk_score(
-            float(ri), tau_low=thresholds.risk_medium, tau_high=thresholds.risk_high
-        )
-        decision = engine_.decide(True, float(ri), float(ui), conformal)
-        actions = {a.value for a in decision.actions}
-        contains = "quarantine" in actions
-        escalates = "escalate" in actions
-        if not contains and yi == 1:
-            miss += 1
-        if contains and yi == 0:
-            over += 1
-        if escalates:
-            esc += 1
-    n = len(y)
-    return c_fn * (miss / n) + c_fp * (over / n) + c_esc * (esc / n)
 
 
 def run():
@@ -178,55 +107,42 @@ def run():
 
     feats_val_2d = np.stack([risk_val, sig_val], axis=1)
     feats_test_2d = np.stack([risk_test, sig_test], axis=1)
-
-    baselines = {
-        "logistic_regression": LogisticRegression(max_iter=1000),
-        "decision_tree_depth3": DecisionTreeClassifier(max_depth=3, random_state=SEED),
-        "random_forest": RandomForestClassifier(n_estimators=200, random_state=SEED, n_jobs=-1),
-        "gradient_boosting": GradientBoostingClassifier(random_state=SEED),
-        "mlp": MLPClassifier(hidden_layer_sizes=(16, 8), max_iter=2000, random_state=SEED),
-    }
     print("Fitting all 5 baselines once (fitting does not depend on cost weights) ...")
-    probs = {}
-    for name, clf in baselines.items():
-        clf.fit(feats_val_2d, y_val)
-        probs[name] = (clf.predict_proba(feats_val_2d)[:, 1], clf.predict_proba(feats_test_2d)[:, 1])
+    method_probs = ts.fit_baselines(ts.make_baselines(SEED), feats_val_2d, y_val, feats_test_2d)
 
-    val_taus = np.unique(risk_val)
     rows = []
     for ratio in RATIOS:
         c_fn = ratio * C_FP
         print(f"c_FN/c_FP = {ratio} (c_FN={c_fn}, c_FP={C_FP}, c_esc={C_ESC}) ...")
-
-        for name, (probs_val, probs_test) in probs.items():
-            tau_low, tau_high = best_threshold_pair(probs_val, y_val, c_fn, C_FP, C_ESC)
-            cost3 = three_way_at_thresholds(probs_test, y_test, tau_low, tau_high, c_fn, C_FP, C_ESC)
-            rows.append({"ratio": ratio, "method": name, "fair3way_cost": cost3})
-
-        best_p = (float("inf"), DEFAULT_THRESHOLDS.risk_high)
-        for tau_high in val_taus:
-            cv = policy_cost_3way(risk_val, sig_val, y_val, float(tau_high), c_fn, C_FP, C_ESC)
-            if cv < best_p[0]:
-                best_p = (cv, float(tau_high))
-        cost_ours_tuned = policy_cost_3way(risk_test, sig_test, y_test, best_p[1], c_fn, C_FP, C_ESC)
-        rows.append({"ratio": ratio, "method": "our_fused_policy_tuned", "fair3way_cost": cost_ours_tuned})
+        _, three_way, budgeted = ts.evaluate(method_probs, risk_val, sig_val, y_val,
+                                             risk_test, sig_test, y_test,
+                                             c_fn=c_fn, c_fp=C_FP, c_esc=C_ESC, budgets=(BUDGET,))
+        capped = {r["method"]: r for r in budgeted}
+        for r in three_way:
+            if r["method"] == "our_fused_policy_default_3term":
+                continue
+            name = r["method"].replace("_3way", "").replace("_3term", "")
+            b = capped.get(r["method"])
+            rows.append({"ratio": ratio, "method": name,
+                         "fair3way_cost": r["weighted_cost"], "fair3way_escalate_rate": r["escalate_rate"],
+                         f"budget{int(BUDGET * 100)}_cost": b["weighted_cost"] if b else None,
+                         f"budget{int(BUDGET * 100)}_escalate_rate": b["escalate_rate"] if b else None})
 
     out_path = RESULTS_DIR / "ransmap_cost_sensitivity.csv"
-    with open(out_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["ratio", "method", "fair3way_cost"])
-        writer.writeheader()
-        writer.writerows(rows)
+    ts.write_csv(out_path, rows)
     print(f"\nWrote {out_path}")
 
-    print("\nSummary: best baseline cost vs our tuned policy cost, per ratio")
+    key = f"budget{int(BUDGET * 100)}_cost"
+    print(f"\nSummary per ratio: best learned baseline vs our tuned policy (unconstrained | escalation <= {BUDGET:.0%})")
     for ratio in RATIOS:
-        ratio_rows = [r for r in rows if r["ratio"] == ratio]
-        baseline_costs = [r["fair3way_cost"] for r in ratio_rows if r["method"] != "our_fused_policy_tuned"]
-        ours = [r["fair3way_cost"] for r in ratio_rows if r["method"] == "our_fused_policy_tuned"][0]
-        best_baseline = min(baseline_costs)
-        print(f"  ratio={ratio:>4}: best baseline={best_baseline:.3f}, ours_tuned={ours:.3f}, "
-              f"ours_wins={ours < best_baseline}")
-
+        rr = [r for r in rows if r["ratio"] == ratio]
+        learned = [r for r in rr if r["method"] not in ("our_fused_policy_tuned",) and not r["method"].startswith("trivial_")]
+        ours = next(r for r in rr if r["method"] == "our_fused_policy_tuned")
+        esc_all = next(r for r in rr if r["method"] == "trivial_escalate_all")["fair3way_cost"]
+        best = min(learned, key=lambda r: r["fair3way_cost"])
+        best_b = min((r for r in learned if r[key] is not None), key=lambda r: r[key])
+        print(f"  ratio={ratio:>4}: best={best['fair3way_cost']:.3f} ({best['method']}), ours={ours['fair3way_cost']:.3f}, "
+              f"escalate-all={esc_all:.3f} | capped: best={best_b[key]:.3f}, ours={ours[key]:.3f}")
     return out_path, rows
 
 
