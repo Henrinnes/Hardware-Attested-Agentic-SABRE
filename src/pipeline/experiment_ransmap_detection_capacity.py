@@ -58,11 +58,11 @@ CAPACITIES = (0.05, 0.10, 0.20)
 FALSE_CONTAINMENT = (0.01, 0.05, 0.10)
 CONTAIN_FPR = 0.05
 CONTAIN_RATE = 0.05
-Q1, Q0 = ts.conformal_quantiles(0.05)
-
-
-def conformal_ambiguous(p):
-    return ((p >= 1 - Q1) & (p <= Q0)).astype(np.float32)
+def conformal_ambiguous(p, p_cal, y_cal, alpha=0.05):
+    """Ambiguous-set indicator of a Mondrian conformal predictor calibrated
+    on (p_cal, y_cal), the same fused score it is applied to."""
+    q1, q0 = ts.mondrian_quantiles(p_cal, y_cal, alpha)
+    return ((p >= 1 - q1) & (p <= q0)).astype(np.float32)
 
 
 def threshold_at_fpr(score, y, fpr):
@@ -143,8 +143,8 @@ def run():
     probs = ts.fit_baselines(ts.make_baselines(SEED), feats_val, sc.y_val, feats_test)
     probs.update(ts.fit_baselines(
         {"learned_monotonic_escalate": HistGradientBoostingClassifier(monotonic_cst=[1, 1, 1], random_state=SEED)},
-        np.c_[feats_val, conformal_ambiguous(sc.risk_val)], sc.y_val,
-        np.c_[feats_test, conformal_ambiguous(sc.risk_test)]))
+        np.c_[feats_val, conformal_ambiguous(sc.risk_val, sc.risk_val, sc.y_val)], sc.y_val,
+        np.c_[feats_test, conformal_ambiguous(sc.risk_test, sc.risk_val, sc.y_val)]))
     probs["fused_risk (our policy's score)"] = (sc.risk_val, sc.risk_test)
 
     quality = []

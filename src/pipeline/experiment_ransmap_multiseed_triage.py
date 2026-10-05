@@ -39,7 +39,8 @@ def one_seed(seed: int) -> list[dict]:
     probs = ts.fit_baselines(ts.make_baselines(seed), fv, sc.y_val, ft)
     probs.update(ts.fit_baselines(
         {"learned_monotonic_escalate": HistGradientBoostingClassifier(monotonic_cst=[1, 1, 1], random_state=seed)},
-        np.c_[fv, dc.conformal_ambiguous(sc.risk_val)], sc.y_val, np.c_[ft, dc.conformal_ambiguous(sc.risk_test)]))
+        np.c_[fv, dc.conformal_ambiguous(sc.risk_val, sc.risk_val, sc.y_val)], sc.y_val,
+        np.c_[ft, dc.conformal_ambiguous(sc.risk_test, sc.risk_val, sc.y_val)]))
 
     rows = []
     _, three_way, _ = ts.evaluate(probs, sc.risk_val, sc.sig_val, sc.y_val, sc.risk_test, sc.sig_test, sc.y_test)

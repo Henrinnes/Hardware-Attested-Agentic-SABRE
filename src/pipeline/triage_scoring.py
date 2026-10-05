@@ -245,6 +245,16 @@ def fit_baselines(models, feats_val, y_val, feats_test):
     return out
 
 
+def mondrian_quantiles(p_cal, y_cal, alpha: float = 0.05):
+    """(q1, q0) of a class-conditional conformal predictor with nonconformity
+    1 - p (ransomware) and p (benign), calibrated on (p_cal, y_cal); the same
+    rule as experiment_ransmap_conformal.mondrian_thresholds."""
+    import numpy as np
+    s1, s0 = 1.0 - p_cal[y_cal == 1], p_cal[y_cal == 0]
+    q = lambda s: float(np.quantile(s, min(1.0, np.ceil((len(s) + 1) * (1 - alpha)) / len(s))))
+    return q(s1), q(s0)
+
+
 def conformal_quantiles(alpha: float = 0.05):
     """(q1, q0) of the Mondrian conformal calibration written by experiment_ransmap_conformal.py."""
     import csv
