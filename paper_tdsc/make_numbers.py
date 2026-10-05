@@ -174,6 +174,20 @@ macros["nAdvUncMed"] = num(adv.loc[0.25, "mean_uncertainty_adv"], 3)
 dq = pd.read_csv(RES / "ransmap_detection_quality.csv").set_index("method")
 macros["nMissAtFive"] = pct(dq.loc["fused_risk (our policy's score)", "miss_at_5pct_false_containment"], 0)
 
+# -- session level (experiment_ransmap_session_level.py) ------------------------------
+sl = pd.read_csv(RES / "ransmap_session_level.csv").set_index("metric")
+macros["nSessRansom"] = str(int(sl.loc["n_ransom_sessions", "mean"]))
+macros["nSessBenign"] = str(int(sl.loc["n_test_sessions", "mean"] - sl.loc["n_ransom_sessions", "mean"]))
+macros["nSessAuroc"] = num(sl.loc["session_roc_auc_max", "mean"], 3)
+macros["nSessAurocStd"] = num(sl.loc["session_roc_auc_max", "std"], 3)
+macros["nSessAurocMean"] = num(sl.loc["session_roc_auc_mean", "mean"], 3)
+macros["nSessPrAuc"] = num(sl.loc["session_pr_auc_max", "mean"], 3)
+macros["nSessMissAtFive"] = pct(sl.loc["miss_at_5pct_false_flag", "mean"], 0)
+macros["nSessMissAtFiveStd"] = pct(sl.loc["miss_at_5pct_false_flag", "std"], 0)
+macros["nSessDelay"] = num(sl.loc["first_flag_median_s", "mean"], 0)
+macros["nSessValFalseFlag"] = pct(sl.loc["val_tau_test_false_flag", "mean"], 0)
+macros["nSessValMiss"] = pct(sl.loc["val_tau_test_miss", "mean"], 0)
+
 # -- triage (multi-seed where available) --------------------------------------------
 ms = pd.read_csv(RES / "ransmap_multiseed_triage.csv")
 macros["nSeeds"] = str(int(ms["count"].max()))
