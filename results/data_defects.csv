@@ -1,0 +1,6 @@
+agent,split,defect,n,with_defect,with_defect_std,corrected,corrected_std
+semantic,rdset_heldout,name embedded,5,1.0,0.0,0.9968818240823134,0.0011066539203825245
+knowledge,ransknow_heldout,label sources as inputs,5,0.9908045977011495,0.001760590050390193,0.9871730801266034,0.001873600179777178
+behavioural,random_stratified,column shift,1,0.9708,0.0,0.9823,0.0
+behavioural,family_holdout,column shift,1,0.6998,0.0,0.7175,0.0
+fused,family_holdout,column shift,5,0.6724259703037757,0.0020027245333205114,0.70036563836714,0.0010380580742215795

@@ -103,9 +103,14 @@ mean_auc = lambda rows: np.mean([r["held_out_mc"]["auroc"] for r in rows])
 macros["nSemWithName"] = num(mean_auc(audit["with_name"]), 4)
 macros["nSemWithoutName"] = num(mean_auc(audit["without_name"]), 4)
 
-meta = json.loads((SABRE / "checkpoints" / "metadata.json").read_text())
-macros["nBehFamily"] = num(meta["behavioral_family_holdout"]["test_auc"], 3)
-macros["nBehRandom"] = num(meta["behavioral_random_stratified"]["test_auc"], 3)
+dd = pd.read_csv(RES / "data_defects.csv").set_index(["agent", "split"])  # experiment_data_defects.py
+for key, (agent, split) in {"Sem": ("semantic", "rdset_heldout"), "Know": ("knowledge", "ransknow_heldout"),
+                            "BehRand": ("behavioural", "random_stratified"),
+                            "BehFam": ("behavioural", "family_holdout"), "Fused": ("fused", "family_holdout")}.items():
+    nd = 4 if agent == "semantic" else 3
+    macros[f"nDef{key}"] = num(dd.loc[(agent, split), "with_defect"], nd)
+    macros[f"nCor{key}"] = num(dd.loc[(agent, split), "corrected"], nd)
+
 
 
 def semantic_and_knowledge_heldout():

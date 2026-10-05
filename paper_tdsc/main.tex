@@ -47,7 +47,7 @@ Corresponding author: B. Issac (e-mail: bissac@ieee.org).}}
 
 \IEEEtitleabstractindextext{%
 \begin{abstract}
-Releasing a workload's keys to a virtual machine requires two judgements: whether the platform can be trusted, and whether the workload behaves like ransomware. Rather than blending both into one score, we make hardware attestation a hard gate over a learned detector. We present a Zero Trust key-release policy in which behavioural evidence may revoke trust but never grant it: a failed attestation denies the key for every detector output, and a confident ransomware verdict extends a non-resettable containment register of the Trusted Platform Module (TPM). We prove that, under TPM correctness and standard cryptographic assumptions, keys reach only platforms whose fresh quote matches the trusted baseline. In a KVM guest with measured boot and a restricted TPM 2.0 attestation key bound to the endorsement key, the TPM withholds keys from a tampered boot, from replayed or forged evidence, and after a ransomware verdict. The learned side degrades: after correcting three data-pipeline defects that inflated earlier results, the fused detector reaches \nAurocFused{} AUROC on unseen ransomware families and, at 5\% false containment, never contains \nSessMissAtFive{} of ransomware sessions; conformal coverage falls from 95\% to \nCovNinetyFive{}, validation thresholds do not transfer, and small feature-space perturbations evade it. At matched rates, rule-based and learned triage miss the same share of ransomware. Key release should rest on the side that does not degrade.
+Releasing a workload's keys to a virtual machine requires two judgements: whether the platform can be trusted, and whether the workload behaves like ransomware. Rather than blending both into one score, we make hardware attestation a hard gate over a learned detector. We present a Zero Trust key-release policy in which behavioural evidence may revoke trust but never grant it: a failed attestation denies the key for every detector output, and a confident ransomware verdict extends a non-resettable containment register of the Trusted Platform Module (TPM). We prove that, under TPM correctness and standard cryptographic assumptions, keys reach only platforms whose fresh quote matches the trusted baseline. In a KVM guest with measured boot and a restricted TPM 2.0 attestation key bound to the endorsement key, the TPM withholds keys from a tampered boot, from replayed or forged evidence, and after a ransomware verdict. The learned side degrades: after correcting three data-pipeline defects that distorted earlier results, the fused detector reaches \nAurocFused{} AUROC on unseen ransomware families and, at 5\% false containment, never contains \nSessMissAtFive{} of ransomware sessions; conformal coverage falls from 95\% to \nCovNinetyFive{}, validation thresholds do not transfer, and small feature-space perturbations evade it. At matched rates, rule-based and learned triage miss the same share of ransomware. Key release should rest on the side that does not degrade.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -68,12 +68,12 @@ Releasing keys only to attested platforms is established practice~\cite{schear20
 
 The case for this asymmetry rests on how the two sides behave under realistic conditions, which we measure rather than assume. On the hardware side, the guarantees come from the TPM, and we prove them under explicit assumptions on the TPM and on standard cryptographic primitives. On the learned side, we find that a published multi-agent ransomware detector~\cite{kabuye2026sabre} degrades in every way that matters for key release: on unseen ransomware families it ranks windows only modestly well, its calibrated uncertainty does not compensate under shift, its thresholds do not transfer from validation to deployment, and a small perturbation evades it.
 
-Getting to those measurements required correcting the evaluation itself. We found and fixed three data-pipeline defects in the detector's inputs, each of which had inflated reported performance, and a scoring asymmetry in the comparison against learned baselines. We report these corrections in full because they are instructive beyond this system~\cite{arp2022dos}: two were label leaks through features that looked innocuous, and one was a column misalignment that silently replaced every disk and memory feature with a different quantity.
+Getting to those measurements required correcting the evaluation itself. We found and fixed three data-pipeline defects in the detector's inputs, two of which inflated reported performance and one of which depressed it, and a scoring asymmetry in the comparison against learned baselines. We report these corrections in full because they are instructive beyond this system~\cite{arp2022dos}: two were label leaks through features that looked innocuous, and one was a column misalignment that silently replaced every disk and memory feature with a different quantity.
 
 \noindent Our contributions are:
 \begin{itemize}
 \item \textbf{A one-way coupling of behavioural detection to hardware-enforced key release} (\S\ref{sec:design}): a policy in which attestation dominates every detector output (Proposition~\ref{prop:dominance}); a containment PCR and a verifier-side containment record through which a behavioural verdict revokes release, the record surviving reboots (Corollary~\ref{cor:contained}); and a release-safety theorem with an explicit bound that reduces the key's protection to TPM correctness and standard cryptographic assumptions (Theorem~\ref{thm:release}).
-\item \textbf{A real TPM 2.0 implementation and its evaluation} (\S\ref{sec:impl}, \S\ref{sec:eval-attestation}): a restricted attestation key (AK) bound to the TPM's endorsement key (EK), verification from signed evidence alone, and two TPM-enforced release paths inside a KVM guest whose vTPM records a measured Secure Boot chain. We also show that an unrestricted attestation key, as an earlier version of this backend used, admits forged quotes in every trial.
+\item \textbf{A real TPM 2.0 implementation and its evaluation} (\S\ref{sec:impl}, \S\ref{sec:eval-attestation}): a restricted attestation key (AK) bound to the TPM's endorsement key (EK), verification from signed evidence alone, and two TPM-enforced release paths inside a KVM guest whose vTPM records a measured Secure Boot chain. We also show that an unrestricted signing key in the attestation-key role admits forged quotes in every trial.
 \item \textbf{A corrected evaluation of the learned side} (\S\ref{sec:data}, \S\ref{sec:eval-detector}) on RanSMAP~\cite{hirano2025ransmap}, RDset~\cite{mathur2020ransomware} and RansKnow~\cite{kabuye2026ransknow}, including the three data defects and their measured effect.
 \item \textbf{A weight-free triage evaluation} (\S\ref{sec:eval-triage}): threshold-free detection quality, the failure of validation thresholds to transfer under family shift, and triage at matched operating rates, which separates the quality of the detector from the quality of the triage rule.
 \end{itemize}
@@ -348,33 +348,33 @@ Theorem~\ref{thm:release} is the reason the attestation key's attributes matter.
 \section{Data-Pipeline Defects and Their Correction}
 \label{sec:data}
 
-Reproducing the detector's published numbers led us to three defects in its inputs; Table~\ref{tab:corrections} summarises their effect. We report them because each looked innocuous, each inflated a reported result, and none was visible from aggregate metrics.
+Reproducing the detector's published numbers led us to three defects in its inputs. Table~\ref{tab:corrections} measures each in our pipeline: the defect is reinstated exactly as it was before its fix and compared with the corrected input under identical splits, seeds and training. We report them because each looked innocuous, each changes measured performance (the two label leaks upwards, the column misalignment downwards), and none was visible from aggregate metrics.
 
 \textbf{RDset file names encode the label.} Every ransomware row in RDset is named \texttt{VirusShare\_<hash>} and no benign row is, so the file name alone separates the classes (AUROC 1.0). The semantic pipeline embedded the name, and the semantic CNN reached held-out AUROC \nSemWithName{} with it versus \nSemWithoutName{} without it over five seeds. We drop \texttt{Name} and \texttt{md5} before any processing, as earlier work on this dataset did~\cite{kabuye2025access}, and use the \texttt{all-MiniLM-L6-v2} encoder~\cite{reimers2019sbert}; the retrained semantic agent reaches \nSemNew{} held-out AUROC.
 
-\textbf{The knowledge label was a rule over two inputs.} The knowledge agent's label was $(\text{Tactic\_Total} > 10) \lor (\text{Tool\_Total} > 2)$, and both totals were also inputs. We exclude them from the inputs, keeping 21 per-tactic, per-tool and per-platform counts, and train on the expanded 1{,}034-video RansKnow corpus; held-out AUROC is \nKnowNew{} rather than the near-perfect 0.9993 reported with the leak.
+\textbf{The knowledge label was a rule over two inputs.} The knowledge agent's label was $(\text{Tactic\_Total} > 10) \lor (\text{Tool\_Total} > 2)$, and both totals were also inputs. We exclude them from the inputs, keeping 21 per-tactic, per-tool and per-platform counts, and train on the expanded 1{,}034-video RansKnow corpus; on that corpus the leak raises held-out AUROC from \nCorKnow{} to \nDefKnow{} over five seeds, and the deployed agent reaches \nKnowNew{}. Both leaks inflate AUROC only slightly, because the remaining features also nearly separate the classes; the defects matter because the label was reachable without learning, not because of their size here.
 
-\textbf{RanSMAP columns were misaligned.} Every RanSMAP log has the layout \emph{seconds, nanoseconds, address, size, entropy, type}~\cite{hirano2025ransmap}, but the extractor omitted the nanosecond column, so ``address variance'' was the variance of nanoseconds, ``throughput'' summed addresses, and ``write entropy'' was the write size; the recorded entropy was never used. Separately, 462 large logs are distributed as zip archives, and 24 sessions were absent from the original extraction. After correcting the mapping, extracting all archives and including all \nSessions{} sessions, the behavioural agent's family-holdout AUROC rises from 0.698 to \nBehFamily{} and its random-split AUROC from 0.965 to \nBehRandom{}.
+\textbf{RanSMAP columns were misaligned.} Every RanSMAP log has the layout \emph{seconds, nanoseconds, address, size, entropy, type}~\cite{hirano2025ransmap}, but the extractor omitted the nanosecond column, so ``address variance'' was the variance of nanoseconds, ``throughput'' summed addresses, and ``write entropy'' was the write size; the recorded entropy was never used. Re-extracting the same windows with the original column layout and retraining with the same seed, correcting the mapping raises the behavioural agent's family-holdout AUROC from \nDefBehFam{} to \nCorBehFam{} and its random-split AUROC from \nDefBehRand{} to \nCorBehRand{}. Both variants use all \nSessions{} sessions, including 462 large logs distributed as zip archives.
 
 \begin{table}[t]
 \centering
-\caption{Effect of the data-pipeline corrections on held-out AUROC. Rep.: previously reported for the same agents; Corr.: with the fixed inputs.}
+\caption{Effect of each data-pipeline defect on held-out AUROC, measured with the defect reinstated and corrected under identical splits, seeds and training. Semantic, Knowledge and Fused: mean over five seeds; Behavioural: one training seed. On RanSMAP the semantic and knowledge agents contribute constants, so only the column shift affects the fused score.}
 \label{tab:corrections}
 \footnotesize
 \begin{tabular}{@{}llcc@{}}
 \toprule
-Agent (split) & Defect & Rep. & Corr.\\
+Agent (split) & Defect & With defect & Corrected\\
 \midrule
-Semantic (RDset) & name embedded & 1.0000 & \nSemNew\\
-Knowledge & label from inputs & 0.9993 & \nKnowNew\\
-Behavioural (random) & column shift & 0.965 & \nBehRandom\\
-Behavioural (family) & column shift & 0.698 & \nBehFamily\\
-Fused (family) & all & 0.678 & \nAurocFused\\
+Semantic (RDset) & name embedded & \nDefSem & \nCorSem\\
+Knowledge & label from inputs & \nDefKnow & \nCorKnow\\
+Behavioural (random) & column shift & \nDefBehRand & \nCorBehRand\\
+Behavioural (family) & column shift & \nDefBehFam & \nCorBehFam\\
+Fused (family) & column shift & \nDefFused & \nCorFused\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{Scoring asymmetry.} The earlier comparison against learned baselines counted every ransomware window our policy escalated as a miss \emph{and} charged the escalation cost, while baselines were charged only the latter, and it tuned one of the policy's thresholds against two of each baseline's. We score all methods identically (\S\ref{sec:eval-triage}).
+\textbf{Scoring asymmetry.} Comparisons between a triage policy and learned baselines are easily biased, for example by counting every ransomware window the policy escalates as a miss \emph{and} charging the escalation cost, while charging baselines only the latter, or tuning a different number of thresholds for each method. We score all methods with one shared implementation and identical rules (\S\ref{sec:eval-triage}).
 
 % ============================================================================
 \section{Evaluation: Attestation}
