@@ -13,6 +13,9 @@
 #   source <(./scripts/install_texlive_unprivileged.sh --env [PREFIX])
 set -euo pipefail
 
+# Absolute path to this script: it re-invokes itself with --env after cd-ing
+# into a temp dir, where a relative $0 would no longer resolve.
+SELF="$(readlink -f "$0")"
 DEFAULT_PREFIX="$HOME/.local/texlive-prefix"
 
 if [[ "${1:-}" == "--env" ]]; then
@@ -37,6 +40,7 @@ PACKAGES=(
   preview-latex-style t1utils texlive-binaries texlive-base
   texlive-fonts-recommended texlive-latex-base libfontbox-java libpdfbox-java
   texlive-latex-recommended texlive-pictures texlive-latex-extra
+  texlive-publishers
 )
 
 WORKDIR="$(mktemp -d)"
@@ -64,7 +68,7 @@ if [[ -d "$PREFIX/usr/share/texmf" ]]; then
 fi
 
 echo "Building the kpathsea filename database (mktexlsr) ..."
-eval "$("$0" --env "$PREFIX")"
+eval "$("$SELF" --env "$PREFIX")"
 perl "$PREFIX/usr/share/texlive/texmf-dist/scripts/texlive/mktexlsr.pl" \
   "$PREFIX/usr/share/texlive/texmf-dist"
 
