@@ -128,14 +128,14 @@ def parse(paras):
     if not m:
         sys.exit(f"Notes do not start with a timing line: {paras[0]!r}")
     note = dict(spend=m[1], finish=m[2], checkpoint=m[3], script=[],
-                key=None, behind=None, asked=None)
+                key=None, behind=None, asked=[])
     for p in paras[1:]:
         if p.startswith("Key point:"):
             note["key"] = p
         elif p.startswith("If behind:"):
             note["behind"] = p
         elif p.startswith("If asked"):
-            note["asked"] = p
+            note["asked"].append(p)
         else:
             note["script"].append(p)
     return note
@@ -223,8 +223,7 @@ def build(notes, out):
             block.append(Paragraph(labelled(n["key"], "Key point:"), S_KEY))
         if n["behind"]:
             block.append(Paragraph(labelled(n["behind"], "If behind:"), S_BEHIND))
-        if n["asked"]:
-            block.append(Paragraph(esc(n["asked"]), S_ASKED))
+        block += [Paragraph(esc(a), S_ASKED) for a in n["asked"]]
         story += [KeepTogether(block), Spacer(1, 16)]
 
     def footer(canvas, doc):
