@@ -46,11 +46,14 @@ End-to-end pipeline                                               [src/pipeline]
 | `data/` | RanSMAP / RDset / RansKnow inputs and preprocessed splits (WP2). Not tracked in git. |
 | `notebooks/` | Exploratory and reproducibility notebooks. |
 | `configs/` | Policy thresholds and experiment configs. |
-| `results/`, `figures/` | Experiment outputs and plots (WP7-WP9, Section 16). Not tracked in git. |
+| `results/`, `figures/` | Experiment outputs and plots (WP7-WP9, Section 16). CSV and JSON results and PDF/PNG figures are tracked; other generated files are ignored. |
 | `report/` | Final write-up (Section 15 chapter structure). |
 | `docs/` | Source planning documents (PDF/DOCX). |
 | `tests/` | Unit and integration tests for `src/tpm`, `src/policy`, `src/pipeline`. |
-| `paper/` | AAAI-27 submission: `main.tex`, `references.bib`, `figures/`, and the official `aaai27_authorkit/` (style files + sample PDFs), synced to Overleaf via GitHub. |
+| `paper_tdsc/` | Current paper: IEEE TDSC draft (`main.tex`, `references.bib`, `figures/`, compiled `main.pdf`), synced to Overleaf via GitHub. See [Papers](#papers). |
+| `paper_usenix/` | Earlier USENIX Security version of the same work. |
+| `paper/` | Earlier AAAI-27 submission: `main.tex`, `references.bib`, `figures/`, and the official `aaai27_authorkit/` (style files + sample PDFs). |
+| `scripts/make_speaker_notes_pdf.py` | Rebuilds the printable speaker notes in `docs/` from the notes embedded in a talk deck. |
 
 ## Status against the work packages (plan Section 8)
 
@@ -113,30 +116,48 @@ register) so the guest's TPM refuses key release until a remediation
 reboot. Results: `results/vm_attestation.csv` and
 `results/vm_attestation_latency.csv`.
 
-## AAAI-27 paper
+## Papers
 
-`paper/main.tex` is an anonymous AAAI-27 submission built on the official
-`AuthorKit27` (`aaai2027.sty`/`aaai2027.bst`, downloaded 2026-07-27). It reports:
+### IEEE TDSC draft (current)
 
-- The published SABRE baseline (semantic/behavioural/knowledge agent AUROC,
-  3-agent triage balanced accuracy), cited anonymously as prior work.
-- A new Monte Carlo evaluation of the Zero Trust policy engine across
-  simulated benign/ransomware-like score populations under trusted/untrusted
-  platform conditions (`src/pipeline/experiment_zero_trust_integration.py`,
-  results in `results/zero_trust_integration_results.csv`).
-- An end-to-end latency micro-benchmark (`results/latency_benchmark.csv`).
-- Two figures: the layered architecture (`paper/figures/architecture.png`,
-  source `architecture.drawio`) and the trusted-platform triage regions
-  (`paper/figures/triage_regions.pdf`, from `src/pipeline/plot_triage_regions.py`).
+`paper_tdsc/main.tex` is the paper we plan to submit to *IEEE Transactions
+on Dependable and Secure Computing*: "Attestation-Gated Key Release for
+Ransomware-Targeted Virtual Machines: Hardware Trust as a Hard Gate over a
+Fragile Detector" (Kabuye, Issac, Kollonoor Babu; School of Computer
+Science, Northumbria University). It uses the IEEEtran `compsoc` journal
+class. Every number in the text comes from `numbers.tex`, which
+`paper_tdsc/make_numbers.py` generates from the files in `results/`:
 
-This sandboxed environment has no `pdflatex` (only `tectonic`, which cannot
-satisfy `aaai2027.sty`'s hard pdfTeX-engine check) — compile in Overleaf
-after syncing from GitHub. Structural checks done locally: balanced
-braces/environments, every `\cite` key resolves in `references.bib`, both
-`\includegraphics` targets exist. AAAI-27 full-paper deadline: **2026-07-28**.
+```bash
+AGENTIC_SABRE_ROOT=... SABRE_DATA_DIR=... .venv/bin/python paper_tdsc/make_numbers.py
+```
+
+The paper is also edited in Overleaf, so pull before working on it. To build
+it locally, install the unprivileged TeX Live once with
+`./scripts/install_texlive_unprivileged.sh`, then:
+
+```bash
+source <(./scripts/install_texlive_unprivileged.sh --env)
+cd paper_tdsc
+pdflatex main && bibtex.original main && pdflatex main && pdflatex main
+```
+
+That toolchain installs `bibtex` as `bibtex.original`. Do not use
+`tectonic` for page counts: it runs XeTeX with substituted fonts.
+
+### Earlier versions
+
+- `paper_usenix/main.tex`: USENIX Security version (`usenix2019_v3.sty`),
+  last updated 2026-10-01.
+- `paper/main.tex`: the anonymous AAAI-27 submission, built on the official
+  `AuthorKit27` (`aaai2027.sty`/`aaai2027.bst`). It reports the published
+  SABRE baseline, a Monte Carlo evaluation of the policy engine on simulated
+  score populations (`experiment_zero_trust_integration.py`), and an
+  end-to-end latency benchmark. The TDSC draft replaces the simulated
+  evaluation with real RanSMAP results and responds to the AAAI-27 reviews.
 
 ## Requirements
 
 See plan Section 12: 16 GB RAM / 4-core CPU / 50-100 GB disk minimum;
 Python 3.10+; Ubuntu 22.04/24.04 recommended for TPM tooling (`swtpm`,
-`tpm2-tools`) if the optional hardware/software-TPM demo (WP9) is pursued.
+`tpm2-tools`) for the TPM and vTPM experiments (WP9).
