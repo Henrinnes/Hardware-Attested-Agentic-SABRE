@@ -8,9 +8,9 @@
 # steps manually.
 #
 # Usage:
-#   ./scripts/install_texlive_unprivileged.sh [PREFIX]
+#   bash scripts/install_texlive_unprivileged.sh [PREFIX]
 # Then, in any shell that needs it:
-#   source <(./scripts/install_texlive_unprivileged.sh --env [PREFIX])
+#   source <(bash scripts/install_texlive_unprivileged.sh --env [PREFIX])
 set -euo pipefail
 
 # Absolute path to this script: it re-invokes itself with --env after cd-ing
@@ -68,7 +68,7 @@ if [[ -d "$PREFIX/usr/share/texmf" ]]; then
 fi
 
 echo "Building the kpathsea filename database (mktexlsr) ..."
-eval "$("$SELF" --env "$PREFIX")"
+eval "$(bash "$SELF" --env "$PREFIX")"
 perl "$PREFIX/usr/share/texlive/texmf-dist/scripts/texlive/mktexlsr.pl" \
   "$PREFIX/usr/share/texlive/texmf-dist"
 
@@ -94,6 +94,6 @@ perl "$PREFIX/usr/share/texlive/texmf-dist/scripts/texlive/fmtutil.pl" -sys \
   --byfmt pdflatex
 
 echo "Done. Verify with:"
-echo "  eval \"\$($0 --env $PREFIX)\""
+echo "  eval \"\$(bash $0 --env $PREFIX)\""
 echo "  pdflatex -interaction=nonstopmode -fmt=\$PDFLATEX_FMT yourfile.tex"
 echo "  bibtex.original yourfile   # for the bibliography pass"

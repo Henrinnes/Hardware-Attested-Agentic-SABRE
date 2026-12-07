@@ -8,9 +8,9 @@
 # the two packages that were missing: swtpm and libtpms0.
 #
 # Usage:
-#   ./scripts/install_swtpm_unprivileged.sh [PREFIX]
+#   bash scripts/install_swtpm_unprivileged.sh [PREFIX]
 # Then, in any shell that needs swtpm:
-#   source <(./scripts/install_swtpm_unprivileged.sh --env)
+#   source <(bash scripts/install_swtpm_unprivileged.sh --env)
 set -euo pipefail
 
 PREFIX="${1:-$HOME/.local/swtpm-prefix}"
@@ -42,5 +42,5 @@ done
 
 echo "Done. swtpm binary: $PREFIX/usr/bin/swtpm"
 echo "Verify with:"
-echo "  eval \"\$($0 --env $PREFIX)\""
+echo "  eval \"\$(bash $0 --env $PREFIX)\""
 echo "  $PREFIX/usr/bin/swtpm --version"

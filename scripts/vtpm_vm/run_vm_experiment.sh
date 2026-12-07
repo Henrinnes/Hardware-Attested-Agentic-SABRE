@@ -11,7 +11,7 @@
 #                       verifier's containment record still denies release
 #   6. remediate        operator confirms remediation; release resumes
 #
-# Usage: ./scripts/vtpm_vm/run_vm_experiment.sh VM_DIR [IMPOSTOR_TCTI] [TRIALS]
+# Usage: bash scripts/vtpm_vm/run_vm_experiment.sh VM_DIR [IMPOSTOR_TCTI] [TRIALS]
 # IMPOSTOR_TCTI is a second TPM for the impostor scenario, e.g. a host swtpm
 # at swtpm:host=localhost,port=2321 (see experiment_real_attestation.py).
 set -euo pipefail
@@ -29,9 +29,9 @@ experiment() {
 }
 
 boot() {
-  "$HERE/stop_vm.sh" "$VM_DIR"
-  "$HERE/start_vm.sh" "$VM_DIR" "$@"
-  "$HERE/wait_for_vm.sh" "$VM_DIR"
+  bash "$HERE/stop_vm.sh" "$VM_DIR"
+  bash "$HERE/start_vm.sh" "$VM_DIR" "$@"
+  bash "$HERE/wait_for_vm.sh" "$VM_DIR"
 }
 
 rm -f "$ROOT/results/vm_attestation.csv" "$ROOT/results/vm_attestation_latency.csv"

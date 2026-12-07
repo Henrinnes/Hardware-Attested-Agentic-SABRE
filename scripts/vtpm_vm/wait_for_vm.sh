@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Block until the guest accepts SSH and has finished booting.
-# Usage: ./scripts/vtpm_vm/wait_for_vm.sh VM_DIR
+# Usage: bash scripts/vtpm_vm/wait_for_vm.sh VM_DIR
 set -euo pipefail
 
 VM_DIR="${1:?usage: $0 VM_DIR}"

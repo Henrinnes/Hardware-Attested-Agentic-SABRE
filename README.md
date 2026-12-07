@@ -105,8 +105,8 @@ VM with a measured Secure Boot chain (needs `qemu-system-x86`, `ovmf`,
 `swtpm-tools`, `cloud-image-utils` and `/dev/kvm`):
 
 ```bash
-./scripts/vtpm_vm/create_vm.sh ~/tpm-vm
-./scripts/vtpm_vm/run_vm_experiment.sh ~/tpm-vm swtpm:host=localhost,port=2321
+bash scripts/vtpm_vm/create_vm.sh ~/tpm-vm
+bash scripts/vtpm_vm/run_vm_experiment.sh ~/tpm-vm swtpm:host=localhost,port=2321
 ```
 
 The VM run enrolls the guest, then reboots it with Secure Boot on, off and
@@ -134,10 +134,10 @@ AGENTIC_SABRE_ROOT=... SABRE_DATA_DIR=... .venv/bin/python paper_tdsc/make_numbe
 
 The paper is also edited in Overleaf, so pull before working on it. To build
 it locally, install the unprivileged TeX Live once with
-`./scripts/install_texlive_unprivileged.sh`, then:
+`bash scripts/install_texlive_unprivileged.sh`, then:
 
 ```bash
-source <(./scripts/install_texlive_unprivileged.sh --env)
+source <(bash scripts/install_texlive_unprivileged.sh --env)
 cd paper_tdsc
 pdflatex main && bibtex.original main && pdflatex main && pdflatex main
 ```

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Power the guest off cleanly and wait for QEMU (and with it swtpm) to exit.
-# Usage: ./scripts/vtpm_vm/stop_vm.sh VM_DIR
+# Usage: bash scripts/vtpm_vm/stop_vm.sh VM_DIR
 set -euo pipefail
 
 VM_DIR="${1:?usage: $0 VM_DIR}"

@@ -3,7 +3,7 @@
 #   SSH:     ssh -i VM_DIR/vm_key -p 2222 ubuntu@localhost
 #   Console: VM_DIR/console.log
 #
-# Usage: ./scripts/vtpm_vm/start_vm.sh VM_DIR [--no-secure-boot]
+# Usage: bash scripts/vtpm_vm/start_vm.sh VM_DIR [--no-secure-boot]
 #
 # --no-secure-boot boots the same disk and TPM state with non-Secure-Boot
 # OVMF firmware, which changes the measured boot (PCRs 0 and 7) -- the

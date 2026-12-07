@@ -6,7 +6,7 @@
 # Needs (Ubuntu 24.04 host): qemu-system-x86 qemu-utils ovmf swtpm swtpm-tools
 # cloud-image-utils, and read/write access to /dev/kvm.
 #
-# Usage: ./scripts/vtpm_vm/create_vm.sh VM_DIR
+# Usage: bash scripts/vtpm_vm/create_vm.sh VM_DIR
 set -euo pipefail
 
 VM_DIR="${1:?usage: $0 VM_DIR}"
@@ -41,4 +41,4 @@ cloud-localds seed.img user-data
 swtpm_setup --tpm2 --tpmstate "$VM_DIR/tpm" --create-ek-cert --create-platform-cert \
   --lock-nvram --overwrite >/dev/null
 
-echo "VM created in $VM_DIR; start it with: $(dirname "$0")/start_vm.sh $VM_DIR"
+echo "VM created in $VM_DIR; start it with: bash $(dirname "$0")/start_vm.sh $VM_DIR"
