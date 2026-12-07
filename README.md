@@ -56,16 +56,16 @@ End-to-end pipeline                                               [src/pipeline]
 
 | WP | Name | Status |
 |---|---|---|
-| WP1 | Scope and literature | Captured in `docs/` plan. |
-| WP2 | Dataset pipeline | Not started — needs RanSMAP/RDset/RansKnow access. |
-| WP3 | SABRE baseline | Baseline package copied into `src/agentic_sabre/`; reproduction run pending WP2. |
-| WP4 | Uncertainty and triage | Not started — depends on WP2/WP3. |
-| WP5 | TPM/vTPM trust layer | **Implemented and tested** (`src/tpm/simulator.py`). |
-| WP6 | Zero Trust policy | **Implemented and tested** (`src/policy/zero_trust.py`, `src/pipeline/integration.py`). |
-| WP7 | Robustness experiments | Not started — depends on WP2/WP3. |
-| WP8 | Feedback and safety | Conformal result type stubbed (`src/policy/conformal.py`); full Mondrian conformal predictor pending. |
-| WP9 | Optional hardware demo | Real TPM 2.0 attestation via swtpm/tpm2-tools (`src/tpm/real_attestation.py`), including inside a Secure Boot QEMU/KVM guest with a vTPM (`src/pipeline/experiment_vm_attestation.py`). Not yet in an SEV-SNP/TDX confidential VM. |
-| WP10 | Final write-up | Not started. |
+| WP1 | Scope and literature | **Done.** Plan in `docs/`; related work in the TDSC draft. |
+| WP2 | Dataset pipeline | **Done.** RanSMAP, RDset and RansKnow are loaded through Agentic SABRE's pipeline (set `AGENTIC_SABRE_ROOT`). Three data defects were found, fixed, and their effect measured (`experiment_data_defects.py`, `results/data_defects.csv`). |
+| WP3 | SABRE baseline | **Done.** Full three-agent replication on held-out RanSMAP (`experiment_ransmap_three_agent.py`). |
+| WP4 | Uncertainty and triage | **Done.** MC-Dropout fused scores (`ransmap_scores.py`), triage against five machine-learning baselines and a learned escalation boundary, multi-seed confidence intervals, capacity-constrained and session-level detection, cost and threshold sensitivity. |
+| WP5 | TPM/vTPM trust layer | **Done and tested.** Simulator (`src/tpm/simulator.py`) and real tpm2-tools backend (`src/tpm/real_attestation.py`). |
+| WP6 | Zero Trust policy | **Done and tested** (`src/policy/zero_trust.py`, `src/pipeline/integration.py`). |
+| WP7 | Robustness experiments | **Done.** Replay, partial PCR corruption and evasive score populations against the trust layer and policy (`experiment_robustness.py`); replay, forged PCR report and impostor TPM on the vTPM guest (`experiment_vm_attestation.py`); feature-space adversarial attack on the Behavioural agent (`experiment_ransmap_adversarial.py`). |
+| WP8 | Feedback and safety | **Mostly done.** Mondrian conformal calibration on the fused risk score and a conformal-gate ablation run in the experiments (`experiment_ransmap_conformal_fused.py`, `experiment_conformal_ablation.py`). A ransomware verdict extends PCR 15, so the TPM refuses key release until a remediation reboot. Open: `src/policy/conformal.py` still builds its set from fixed thresholds, and analyst feedback (`feedback_store.py`) is not wired into the pipeline. |
+| WP9 | Optional hardware demo | **Done on a vTPM guest.** Real TPM 2.0 attestation and key release inside a Secure Boot QEMU/KVM guest (`experiment_vm_attestation.py`). Open: not yet run in an SEV-SNP or TDX confidential VM. |
+| WP10 | Final write-up | **In progress.** IEEE TDSC draft written (`paper_tdsc/`), planned for submission. Dissertation report (`report/`) not started. |
 
 ## Running the tests
 
