@@ -1,6 +1,5 @@
 """
-Credible fusion baselines on real RanSMAP (Reviewer 3, priority item 4:
-"baselines are too weak... add logistic regression, decision tree...").
+Credible fusion baselines on real RanSMAP.
 
 Trains five standard, learned baselines -- logistic regression, a
 depth-limited decision tree, a random forest, gradient boosting, and a

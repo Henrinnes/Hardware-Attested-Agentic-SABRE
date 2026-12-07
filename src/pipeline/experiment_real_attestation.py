@@ -2,9 +2,7 @@
 Real attestation validation against a live swtpm instance (Task 24):
 happy-path quote/verify, replay detection, PCR-tampering detection,
 forged-PCR-report detection, attestation-key forgery resistance, and real
-TPM2_Quote round-trip latency -- replacing the AAAI paper's honest
-disclaimer ("our attestation cost is two in-memory SHA-256 hashes, not a
-real TPM 2.0 command round-trip") with an actual measured number.
+TPM2_Quote round-trip latency.
 
 Every detection verdict comes from the verifier's view only: the signed
 quote, the enrolled AK, and the trusted baseline. The verifier never reads

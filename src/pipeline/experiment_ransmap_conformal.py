@@ -1,16 +1,13 @@
 """
-Real Mondrian conformal calibration on RanSMAP (Reviewer 3, priority item 3
-and the paper's own "Conformal Gate Ablation" prediction: "once the Mondrian
-predictor... replaces this placeholder, the ablation should be re-run and
-may show a real effect").
+Real Mondrian conformal calibration on RanSMAP.
 
 Calibrates class-conditional conformal quantile thresholds (the same
 mondrian_thresholds/conformal_metrics procedure already implemented and
 validated in the base framework's run_ea_ed_experiments.py, E-C experiment)
 on the family-holdout split's real, in-distribution VAL set (180 sessions,
 train families), then applies them to the same held-out, family-shifted
-TEST set (580 sessions, unseen families) already scored for the AAAI
-paper's Real-Data Replication section.
+TEST set (580 sessions, unseen families) that experiment_ransmap_real.py
+scores.
 
 This is a genuine calibration-under-distribution-shift test: val and test
 are drawn from disjoint family sets, so exchangeability is violated by

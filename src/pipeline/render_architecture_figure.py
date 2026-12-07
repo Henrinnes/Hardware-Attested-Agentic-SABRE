@@ -2,9 +2,7 @@
 (behavioural, on the left; hardware trust, on the right) converging at the
 Zero Trust Policy Engine, with an explicit trust-boundary annotation
 (matching the Threat Model's Trusted vs. monitored components), as a
-300dpi PNG for the AAAI-27 paper. Replaces an earlier, flatter 3-stacked-
-box version that a reviewer correctly noted didn't show information flow,
-trust boundaries, or the independence of the two evidence sources."""
+300dpi PNG for the AAAI-27 paper in paper/."""
 
 from __future__ import annotations
 

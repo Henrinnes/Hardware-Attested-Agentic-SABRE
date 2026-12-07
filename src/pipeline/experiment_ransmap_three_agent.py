@@ -22,9 +22,6 @@ only the small fusion MLP is (re)trained, exactly as the base framework's
 own eval_sabre2.py does, on out-of-fold behavioural scores plus the fixed
 corpus-mean fills, then applied purely at inference time to the held-out
 family-shifted test split.
-
-Answers Reviewer 3's priority item 2 ("full SABRE pipeline on real data,
-not only the Behavioural CNN") and AAAI Discussion Limitation 1.
 """
 
 from __future__ import annotations

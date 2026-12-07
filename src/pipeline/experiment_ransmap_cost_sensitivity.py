@@ -37,8 +37,7 @@ SEED = 0
 C_ESC = 1.0
 
 # c_FN/c_FP ratios, holding c_FP=3 fixed (so the paper's reported
-# operating point, ratio 10/3 ~= 3.33, sits inside this range) --
-# matching the reviewer-suggested sweep {1,2,5,10,20,50,100}.
+# operating point, ratio 10/3 ~= 3.33, sits inside this range).
 C_FP = 3.0
 RATIOS = [1, 2, 5, 10, 20, 50, 100]
 # Escalation capacity for the budget-constrained columns (fraction of windows).
