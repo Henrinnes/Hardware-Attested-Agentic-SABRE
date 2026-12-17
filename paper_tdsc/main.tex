@@ -109,7 +109,7 @@ This work & TPM quote, restricted AK & hypervisor storage and memory, ML & no & 
 
 \textbf{TPMs, measured boot and vTPMs.} TPM 2.0 provides measurement, quoting and sealing~\cite{tcg2019tpm}; IMA extends measurement to loaded code~\cite{sailer2004ima}; bootstrapping trust from those measurements raises completeness and baseline questions outside the protocol~\cite{parno2008bootstrapping}. vTPMs bring these primitives to virtual machines~\cite{berger2006vtpm}. With AMD SEV-SNP~\cite{amd2020sevsnp} or Intel TDX~\cite{intel2022tdx}, a vTPM can be placed inside the guest's trust boundary, for example in an SVSM~\cite{coconut2024svsm} or as an ephemeral vTPM~\cite{narayanan2023evtpm}, so that the hypervisor no longer has to be trusted.
 
-\textbf{Behavioural ransomware detection.} Runtime detectors observe file-system and I/O behaviour~\cite{kharraz2016unveil,continella2016shieldfs,scaife2016cryptolock,kharraz2017redemption,mehnaz2018rwguard}; a survey covers the wider field~\cite{oz2022survey}. Other detectors read hardware performance counters~\cite{alam2018rapper,pundir2020ranstop,woralert2024hpc} or block-level I/O~\cite{reategui2024generalizability}. Hypervisor-level storage access patterns (RanSAP~\cite{hirano2022ransap}) and their extension to memory (RanSMAP~\cite{hirano2025ransmap}) suit a virtualised setting because they can be collected below the guest. Storage-level defences take a different route: FlashGuard and SSD-Insider keep overwritten data inside the SSD so that it can be recovered~\cite{huang2017flashguard,baek2018ssdinsider}, and KEY-SSD refuses block reads to applications without a registered key~\cite{ahn2019keyssd}. They protect data on one device after encryption starts, whereas key release decides which platforms receive keys at all; the two can be combined. Our detector is Agentic SABRE~\cite{kabuye2026sabre}, which fuses behavioural, semantic and knowledge agents with Monte Carlo Dropout uncertainty~\cite{gal2016dropout}.
+\textbf{Behavioural ransomware detection.} Runtime detectors observe file-system and I/O behaviour~\cite{kharraz2016unveil,continella2016shieldfs,scaife2016cryptolock,kharraz2017redemption,mehnaz2018rwguard}; a survey covers the wider field~\cite{oz2022survey}. Other detectors read hardware performance counters~\cite{alam2018rapper,pundir2020ranstop,woralert2024hpc} or block-level I/O~\cite{reategui2024generalizability}; Reategui et al.\ argue that storage-based detection generalises across a wide range of setups and configurations. We test a different shift, holding out whole ransomware families and benign applications, and find much weaker ranking (\S\ref{sec:eval-detector}). Hypervisor-level storage access patterns (RanSAP~\cite{hirano2022ransap}) and their extension to memory (RanSMAP~\cite{hirano2025ransmap}) suit a virtualised setting because they can be collected below the guest. Storage-level defences take a different route: FlashGuard and SSD-Insider keep overwritten data inside the SSD so that it can be recovered~\cite{huang2017flashguard,baek2018ssdinsider}, and KEY-SSD refuses block reads to applications without a registered key~\cite{ahn2019keyssd}. They protect data on one device after encryption starts, whereas key release decides which platforms receive keys at all; the two can be combined. Our detector is Agentic SABRE~\cite{kabuye2026sabre}, which fuses behavioural, semantic and knowledge agents with Monte Carlo Dropout uncertainty~\cite{gal2016dropout}.
 
 \textbf{Drift, calibration and evasion.} Malware classifiers degrade under concept drift, and conformal evaluation can detect it~\cite{jordaney2017transcend,barbero2022transcending,vovk2005conformal}. DRMD learns when to defer a sample to manual labelling jointly with classifying it, and is more resilient to drift than a classifier alone~\cite{mcfadden2026drmd}. Such learned deferral is complementary to our design: it would replace the detector-side triage that \S\ref{sec:eval-triage} evaluates, and would leave the attestation gate and its guarantees unchanged. Feature-space evasion bounds what a problem-space attacker can achieve~\cite{pierazzi2020problemspace,madry2018towards,athalye2018obfuscated}. Data snooping, spurious correlations and inappropriate baselines are common pitfalls in security ML~\cite{arp2022dos}; \S\ref{sec:data} reports three instances we found in our own pipeline.
 
@@ -532,32 +532,7 @@ For $n$ test windows, containment rate $\gamma$ and analyst capacity $c$, let $k
 \end{equation}
 \end{definition}
 
-\begin{proposition}[Risk-ranked misses depend only on the ranking]
-\label{prop:ranking}
-Under risk-ranked triage, $C\cup E=\Op{top}_{k_C+k_E}(s\mid[n])$, so $\mathrm{Miss}=1-\mathrm{Recall}@(k_C+k_E)$. In particular, $C$, $E$ and all three metrics are unchanged by any strictly increasing transformation of $s$.
-\end{proposition}
-\begin{IEEEproof}
-$C$ holds the $k_C$ highest scores, and $E$ the $k_E$ highest of the rest, so $C\cup E$ holds the $k_C+k_E$ highest, with ties broken by a fixed order (ties have probability zero for continuous scores). A strictly increasing transformation preserves the order, hence both sets.
-\end{IEEEproof}
-
-Proposition~\ref{prop:ranking} explains why learned triage cannot beat the detector at matched rates: a baseline fitted on $(p,\sigma)$ changes misses only insofar as it reorders windows relative to $p$, and none ranks windows better than $p$ overall (Table~\ref{tab:quality}). Uncertainty gating is not of this form: within the same budgets $k_C$ and $k_E$, it changes which windows fill $C$ and $E$. Algorithm~\ref{alg:rate} gives the protocol; it uses no test labels. We contain $\gamma=5\%$ of windows and vary $c$ (Table~\ref{tab:rate}, Fig.~\ref{fig:capacity}).
-
-\begin{algorithm}[t]
-\caption{Rate-based triage evaluation (one seed)}
-\label{alg:rate}
-\begin{algorithmic}[1]
-\Require validation $(p,\sigma,y)^{\mathrm{val}}$, test $(p,\sigma)^{\mathrm{test}}$, baselines $\{s_m\}$, rate $\gamma$, capacity $c$
-\Ensure $(C,E)$ per method; metrics~\eqref{eq:metrics} with $y^{\mathrm{test}}$
-\State $\mathcal K\gets$ 60 quantiles of $\sigma^{\mathrm{val}}$ at levels $0.02,\dots,0.98$
-\State $\kappa^\star\gets\arg\min_{\kappa\in\mathcal K}\mathrm{Miss}\big(\textsc{Gated}(p^{\mathrm{val}},\sigma^{\mathrm{val}},\kappa,\gamma,c);\,y^{\mathrm{val}}\big)$
-\State $(C,E)_{\mathrm{gated}}\gets\textsc{Gated}(p^{\mathrm{test}},\sigma^{\mathrm{test}},\kappa^\star,\gamma,c)$
-\State $(C,E)_{\mathrm{risk}}\gets\textsc{Ranked}(p^{\mathrm{test}},\gamma,c)$
-\For{each baseline $m$ fitted on $(p,\sigma,y)^{\mathrm{val}}$}
-  \State $(C,E)_m\gets\textsc{Ranked}(s_m^{\mathrm{test}},\gamma,c)$
-\EndFor
-\State \Return all $(C,E)$; score each with $y^{\mathrm{test}}$ only now
-\end{algorithmic}
-\end{algorithm}
+Under risk-ranked triage $C\cup E=\Op{top}_{k_C+k_E}(s\mid[n])$, so $\mathrm{Miss}=1-\mathrm{Recall}@(k_C+k_E)$, and all three metrics are unchanged by any strictly increasing transformation of $s$. Learned triage therefore cannot beat the detector at matched rates: a baseline fitted on $(p,\sigma)$ changes misses only insofar as it reorders windows relative to $p$, and none ranks windows better than $p$ overall (Table~\ref{tab:quality}). Uncertainty gating is not of this form: within the same budgets $k_C$ and $k_E$, it changes which windows fill $C$ and $E$. Its gate $\kappa$ is chosen on validation, from 60 quantiles of $\sigma$, to minimise misses; no test labels are used until scoring. We contain $\gamma=5\%$ of windows and vary $c$ (Table~\ref{tab:rate}, Fig.~\ref{fig:capacity}).
 
 The policy is evaluated in two forms: ranking by risk alone, and its own rule, which contains high-risk windows only when uncertainty is low and escalates high-risk windows when it is high. At every capacity, all methods miss the same share of ransomware to within about one percentage point. Uncertainty gating does not reduce misses, but it raises escalation precision at small capacities (\nGatedPrecFive{} versus \nRankedPrecFive{} at $c{=}5\%$), at the cost of more false containment (\nGatedFcFive{} versus \nRankedFcFive{}). Even escalating 20\% of windows, roughly \nMissTwenty{} of ransomware windows from unseen families go unhandled.
 
