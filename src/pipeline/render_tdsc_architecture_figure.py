@@ -56,7 +56,7 @@ def main():
     _arrow(ax, (left_x + col_w / 2, 10.5), (left_x + col_w / 2, 10.3))
 
     _box(ax, right_x, 10.5, col_w, 1.5, "Measured boot + containment",
-         "PCR 0, 2, 4, 7 (firmware $\\to$ kernel); PCR 15", TRUSTED_FILL)
+         "PCR 0, 2, 4, 7 (firmware, boot loaders); PCR 15", TRUSTED_FILL)
     _box(ax, right_x, 8.8, col_w, 1.5, "TPM 2.0 (vTPM) + verifier",
          "restricted EK-bound AK; quote $\\to$ checkquote: $a$", TRUSTED_FILL)
     _arrow(ax, (right_x + col_w / 2, 10.5), (right_x + col_w / 2, 10.3))
